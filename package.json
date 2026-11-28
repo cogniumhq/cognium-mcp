@@ -2,16 +2,16 @@
   "name": "cognium-mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "MCP server and editor plugins for the cognium-dev checking engine",
+  "description": "The cognium CLI, the MCP server and the editor plugins for the cognium-dev checking engine",
   "workspaces": [
     "packages/*"
   ],
   "scripts": {
-    "build": "npm run build -w packages/mcp-server",
-    "typecheck": "npm run typecheck -w packages/mcp-server",
-    "test": "npm run test -w packages/mcp-server",
-    "test:coverage": "npm run test:coverage -w packages/mcp-server",
-    "clean": "npm run clean -w packages/mcp-server",
+    "build": "npm run build -w packages/mcp-server && npm run build -w packages/cli",
+    "typecheck": "npm run typecheck -w packages/mcp-server && npm run typecheck -w packages/cli",
+    "test": "npm run test -w packages/mcp-server && npm run test -w packages/cli",
+    "test:coverage": "npm run test:coverage -w packages/mcp-server && npm run test -w packages/cli",
+    "clean": "npm run clean -w packages/mcp-server && npm run clean -w packages/cli",
     "lint": "eslint .",
     "check:pins": "node scripts/check-pins.mjs",
     "test:scripts": "node --test 'scripts/*.test.mjs' 'plugins/**/*.test.mjs'",

@@ -108,6 +108,34 @@ jobs:
       - run: npx vitest run ${{ matrix.gate.file }}
         working-directory: packages/mcp-server
 
+  cli:
+    name: cognium CLI — ${{ matrix.gate.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        gate:
+          # Exit codes, per-file status, SARIF 2.1.0 schema, JSON shape (contract §4).
+          - { name: contract, file: tests/contract.test.ts }
+          # State 0 lists base commands; a module loads on the same minor, is refused on another.
+          - { name: three states, file: tests/three-state.test.ts }
+          # The CLI's answer equals the MCP tool's (scan finding set, deps).
+          - { name: one answer, file: tests/one-answer.test.ts }
+          # No base command opens a connection in state 0, except deps snapshot.
+          - { name: no egress, file: tests/no-egress.test.ts }
+          - { name: version and passes, file: tests/version.test.ts tests/passes.test.ts }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx vitest run ${{ matrix.gate.file }}
+        working-directory: packages/cli
+
   pins:
     name: pin check
     runs-on: ubuntu-latest

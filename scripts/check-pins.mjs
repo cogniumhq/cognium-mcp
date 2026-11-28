@@ -76,6 +76,40 @@ export function checkPins(root) {
     }
   }
 
+  // The one CLI (packages/cli, npm `cognium`) moves on the same pin as the
+  // server : the same exact circle-ir, the exact server
+  // version it is released with, and a changelog entry naming the pin.
+  const cliDir = join(root, 'packages', 'cli');
+  let cli;
+  try {
+    cli = JSON.parse(readFileSync(join(cliDir, 'package.json'), 'utf8'));
+  } catch {
+    cli = undefined;
+  }
+  if (cli) {
+    const cliPin = cli.dependencies?.['circle-ir'];
+    if (cliPin !== pin) {
+      problems.push(`packages/cli pins circle-ir "${cliPin}", but the server pins "${pin}"; they must be the same exact version`);
+    }
+    const serverDep = cli.dependencies?.['@cognium/mcp-server'];
+    if (serverDep !== manifest.version) {
+      problems.push(`packages/cli depends on @cognium/mcp-server "${serverDep}", but the server is ${manifest.version}; pin the exact version it is released with`);
+    }
+    let cliLog = '';
+    try { cliLog = readFileSync(join(cliDir, 'CHANGELOG.md'), 'utf8'); } catch { /* reported below */ }
+    const h = new RegExp(`^## \\[${escapeRegExp(cli.version)}\\].*$`, 'm').exec(cliLog);
+    if (!h) {
+      problems.push(`packages/cli/CHANGELOG.md has no entry for ${cli.version}`);
+    } else {
+      const rest = cliLog.slice(h.index + h[0].length);
+      const next = rest.search(/^## \[/m);
+      const entry = next === -1 ? rest : rest.slice(0, next);
+      if (!new RegExp(`circle-ir\`?\\s+\\**${escapeRegExp(pin)}\\b`).test(entry)) {
+        problems.push(`the packages/cli/CHANGELOG.md entry for ${cli.version} does not name circle-ir ${pin}`);
+      }
+    }
+  }
+
   return problems;
 }
 

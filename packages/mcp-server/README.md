@@ -165,7 +165,7 @@ the same with it and without it.
 `$MAVEN_REPO_LOCAL` or `~/.m2/repository`) for a versioned coordinate, else a
 built-in table of common artifacts; `packageSource` says which, and an
 artifact none resolves is refused rather than answered as "0 calls". The
-answer is the object `cognium-dev depcalls -f json` prints: `calls[]` with the
+answer is the object `cognium depcalls -f json` (formerly `cognium-dev depcalls`) prints: `calls[]` with the
 tests reaching each (covered when `tests[0].class` is `strong`), `covered`,
 `uncovered`, `unattributedSites[]` and `partial[]`, plus `engine`, `facts`,
 `counts` and truncation. The contract is C4 0.5.0 §11c.

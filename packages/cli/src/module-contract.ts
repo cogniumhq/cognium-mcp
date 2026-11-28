@@ -1,5 +1,5 @@
 /**
- * The command-module seam (one-CLI design §2).
+ * The command-module seam .
  *
  * An optional package registers extra commands on the `cognium` CLI. The
  * default specifier is `circle-ir-ai/cli` (PolyForm-NC). The seam mirrors the
@@ -22,9 +22,9 @@ export type CommandLicenceState = 'floor' | 'extended' | 'commercial';
 
 /** The verdict on a configured licence token, identical to the server's. */
 export interface CommandLicenceVerdict {
+  /** `absent` · `malformed` · `no-key` · `invalid-signature` · `expired` · `valid` (the server's `LicenceStatus`). */
   readonly status: string;
   readonly detail?: string;
-  readonly [key: string]: unknown;
 }
 
 /** What this install may offer: the server's `Enablement`, unchanged. */
@@ -38,7 +38,7 @@ export interface CommandEnablement {
 }
 
 /**
- * A handle on the base's `circle-ir` analysis of a project (design §2).
+ * A handle on the base's `circle-ir` analysis of a project.
  *
  * `project(root)` resolves to the result of `circle-ir`'s `analyzeProject`
  * over the files the base would scan under `root` (same skip rules, same
@@ -59,7 +59,7 @@ export interface CommandContext {
   readonly analysis: CommandAnalysis;
   /** Directories commands may read, as real paths; `undefined` means unconfined (the CLI default). */
   readonly allowedRoots?: readonly string[];
-  /** Exit codes of the CLI contract (spec §4), so module commands use the same ones. */
+  /** Exit codes of the CLI contract (contract §4), so module commands use the same ones. */
   readonly exitCodes: {
     /** Ran; nothing at or above `--severity`. */
     readonly ok: 0;
@@ -101,13 +101,13 @@ export interface CommandModule {
    * prints one refusal line and exits 2. Must match what `register` adds.
    */
   readonly commands: readonly string[];
-  /** Optional: commands that parse again instead of reading `ctx.analysis` (design §2's recorded gap). */
+  /** Optional: commands that parse again instead of reading `ctx.analysis` (the module seam's recorded gap). */
   readonly gaps?: readonly string[];
   /** Register the commands on the root program. Called once, synchronously. */
   register(program: CommandRegistrar, ctx: CommandContext): void;
   /**
    * Optional: the model-backed scan (`cognium scan --llm [--llm-verify]`,
-   * spec §3). The base declares `--llm` and `--llm-verify` on `scan` itself;
+   * contract §3). The base declares `--llm` and `--llm-verify` on `scan` itself;
    * when either is given, the CLI hands the whole run to `run` with the
    * engine's option record (keys as typed, e.g. `format`, `severity`,
    * `llm-verify`). With no module serving it, `--llm` prints one refusal line
@@ -118,7 +118,7 @@ export interface CommandModule {
   };
 }
 
-/** The command names the plan's AI tier defines (spec §3). Used for refusal stubs when no module loads. */
+/** The command names the plan's AI tier defines (contract §3). Used for refusal stubs when no module loads. */
 export const AI_COMMANDS: readonly string[] = [
   'secrets',
   'bom',

@@ -1,15 +1,23 @@
 # cognium-mcp
 
-MCP server and editor plugins for [cognium-dev](https://github.com/cogniumhq/cognium-dev), the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net). Use the engine from your coding agent: Claude Code, Cursor, Claude Desktop or any other MCP client.
+The `cognium` command line, the MCP server and the editor plugins for the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net). Use the engine from your terminal, your CI, or your coding agent: Claude Code, Cursor, Claude Desktop or any other MCP client.
+
+```bash
+npm install -g cognium
+cognium scan ./src
+```
 
 Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](https://cognium.net/#waitlist). The open-source checking engine runs today.
 
 | | What | Where |
 |---|---|---|
+| [`cognium`](./packages/cli) | The one CLI: `scan`, `metrics`, `sbom`, `deps`, graph facts, `recheck`, and `cognium mcp`. Replaces `cognium-dev` and the `cognium-ai` command line ([migrating](./packages/cli/README.md#migrating-from-cognium-dev-and-cognium-ai)) | [![npm](https://img.shields.io/npm/v/cognium.svg)](https://www.npmjs.com/package/cognium) |
 | [`@cognium/mcp-server`](./packages/mcp-server) | MCP server for Cursor, Claude Desktop, Claude Code and any other MCP client | [![npm](https://img.shields.io/npm/v/@cognium/mcp-server.svg)](https://www.npmjs.com/package/@cognium/mcp-server) |
 | [cognium-dev plugin](./plugins/cognium-dev) | Skills, rules, commands and an agent, wired to the server | Cursor and Claude Code marketplaces, from this repository |
 
 ## The server
+
+`cognium mcp` starts the same server.
 
 ```bash
 npx -y @cognium/mcp-server
@@ -75,9 +83,10 @@ Node.js 20.19 or newer. See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 ## Where the engine lives
 
 The analysis itself is [`circle-ir`](https://github.com/cogniumhq/cognium-dev),
-in the cognium-dev repository, along with the `cognium-dev` command-line
-scanner. This package lived there until 0.2.0 and moved here with its history;
-issue numbers in older commits and changelog entries refer to that repository.
+in the cognium-dev repository. The server lived there until 0.2.0 and moved here
+with its history; issue numbers in older commits and changelog entries refer to
+that repository. The `cognium` CLI was ported here from cognium-dev's
+`packages/cli` at 4.24.0; `cognium-dev` forwards to it from its last release.
 
 ## License
 
