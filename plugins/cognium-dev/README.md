@@ -1,12 +1,12 @@
-# Cognium SAST plugin
+# cognium-dev plugin
 
-MIT-licensed plugin for **cognium-dev**, the OSS SAST scanner from [Cognium Labs](https://cognium.dev). After install, the model can run deterministic taint analysis through [`@cognium/mcp-server`](https://www.npmjs.com/package/@cognium/mcp-server), explain findings, and propose sanitizer-backed **defensive** fixes.
+MIT-licensed plugin for **cognium-dev**, the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net), from [Cognium Labs](https://cognium.dev). After install, the model can run deterministic taint analysis through [`@cognium/mcp-server`](https://www.npmjs.com/package/@cognium/mcp-server), explain findings, and propose sanitizer-backed **defensive** fixes.
 
 This package is **authored** in this repository, next to the MCP server it drives. It is **not** listed on Cursor Marketplace, Claude’s community directory, or OpenAI’s plugin directory until someone submits it.
 
 - Homepage: https://cognium.dev
 - Repository: https://github.com/cogniumhq/cognium-mcp
-- License: **MIT** (free, public-repo-friendly; not GPL)
+- License: **MIT** (public-repo-friendly; not GPL)
 - Identifier: `cognium-dev` (v0.1.1)
 - Logotype (1:1 SVG, solid `#0B1220` plate): [`assets/logo.svg`](./assets/logo.svg)
 
