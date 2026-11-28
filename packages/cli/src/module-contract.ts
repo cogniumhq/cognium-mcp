@@ -75,7 +75,7 @@ export interface CommandContext {
 /**
  * The subset of a commander `Command` a module may use. It is structural so a
  * module can type against it without importing commander; at run time it is
- * commander's own object (commander ^14).
+ * commander's own object (commander ^15).
  */
 export interface CommandRegistrar {
   command(nameAndArgs: string): CommandRegistrar;
@@ -105,6 +105,17 @@ export interface CommandModule {
   readonly gaps?: readonly string[];
   /** Register the commands on the root program. Called once, synchronously. */
   register(program: CommandRegistrar, ctx: CommandContext): void;
+  /**
+   * Optional: the model-backed scan (`cognium scan --llm [--llm-verify]`,
+   * spec §3). The base declares `--llm` and `--llm-verify` on `scan` itself;
+   * when either is given, the CLI hands the whole run to `run` with the
+   * engine's option record (keys as typed, e.g. `format`, `severity`,
+   * `llm-verify`). With no module serving it, `--llm` prints one refusal line
+   * and exits 2. `run` sets `process.exitCode` by the contract's codes.
+   */
+  readonly scanLlm?: {
+    run(path: string, options: Readonly<Record<string, string | boolean>>, ctx: CommandContext): Promise<void>;
+  };
 }
 
 /** The command names the plan's AI tier defines (spec §3). Used for refusal stubs when no module loads. */
