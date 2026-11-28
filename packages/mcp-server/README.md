@@ -1,11 +1,11 @@
 # @cognium/mcp-server
 
-Model Context Protocol (MCP) server exposing the [circle-ir](https://www.npmjs.com/package/circle-ir) SAST engine as a set of structured tools and reference resources for LLM agents (Claude Desktop, Claude Code, Cursor, cognium-ai).
+MCP server for the [cognium-dev](https://github.com/cogniumhq/cognium-dev) checking engine: deterministic static-analysis (SAST) tools and reference resources for coding agents (Claude Code, Cursor, Claude Desktop). The engine is the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net); its core library is [circle-ir](https://www.npmjs.com/package/circle-ir).
 
 Ships every deterministic capability of circle-ir — polyglot taint analysis, cross-file taint paths, entry-point enumeration, CWE metadata, sanitizer lookups — as MCP tool calls that an LLM can chain without ever guessing at the SAST engine's internal state.
 
 - **Zero LLM in the analysis path.** Every finding this server returns comes from the deterministic circle-ir pipeline. LLM-side reasoning is fed by these tools; it does not decide them.
-- **Cache-first.** The server holds up to 3 recent project analyses in memory, keyed by option-set and invalidated by file `mtime`. Repeated tool calls on the same project are effectively free.
+- **Cache-first.** The server holds up to 3 recent project analyses in memory, keyed by option-set and invalidated by file `mtime`. Repeated tool calls on the same project reuse the cached analysis.
 - **Size-bounded output.** Findings, taint paths, and snippets are truncated at safe defaults so a single tool call cannot blow past a client context window.
 
 ## Install
@@ -60,7 +60,7 @@ Add to `~/.cursor/mcp.json`:
 }
 ```
 
-The same stdio config is bundled in the [Cognium SAST plugin](../../plugins/cognium-dev) for Cursor (`mcp.json`) and Claude Code (`.mcp.json`). That plugin also ships skills, rules, commands, and a SAST reviewer agent.
+The same stdio config is bundled in the [cognium-dev plugin](../../plugins/cognium-dev) for Cursor (`mcp.json`) and Claude Code (`.mcp.json`). That plugin also ships skills, rules, commands, and a SAST reviewer agent.
 
 ## Tools
 

@@ -2,7 +2,7 @@
   "name": "cognium-mcp",
   "version": "0.0.0",
   "private": true,
-  "description": "The Cognium MCP server and its editor plugins",
+  "description": "MCP server and editor plugins for the cognium-dev checking engine",
   "workspaces": [
     "packages/*"
   ],

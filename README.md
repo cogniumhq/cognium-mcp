@@ -1,11 +1,13 @@
 # cognium-mcp
 
-The Cognium MCP server and the editor plugins that use it.
+MCP server and editor plugins for [cognium-dev](https://github.com/cogniumhq/cognium-dev), the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net). Use the engine from your coding agent: Claude Code, Cursor, Claude Desktop or any other MCP client.
+
+Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](https://cognium.net/#waitlist). The open-source checking engine runs today.
 
 | | What | Where |
 |---|---|---|
 | [`@cognium/mcp-server`](./packages/mcp-server) | MCP server for Cursor, Claude Desktop, Claude Code and any other MCP client | [![npm](https://img.shields.io/npm/v/@cognium/mcp-server.svg)](https://www.npmjs.com/package/@cognium/mcp-server) |
-| [Cognium SAST plugin](./plugins/cognium-dev) | Skills, rules, commands and an agent, wired to the server | Cursor and Claude Code marketplaces, from this repository |
+| [cognium-dev plugin](./plugins/cognium-dev) | Skills, rules, commands and an agent, wired to the server | Cursor and Claude Code marketplaces, from this repository |
 
 ## The server
 
