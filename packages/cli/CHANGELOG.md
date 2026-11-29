@@ -14,11 +14,49 @@ and the `cognium-ai` command line.
 
 Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server` **0.10.0**
 (both exact). Ported from `cognium-dev` `packages/cli` at the
-`cognium-dev-v4.24.0` tag (`e5d75f6`, cogniumhq/cognium-dev #1466): the
-scan, metrics, SBOM, graph-fact and recheck code is that release's, so a
-behaviour difference against cognium-dev 4.24.0 is a contract change listed
-below, not a port accident. Every command and flag of `cognium-dev` 4.24.0
-and of `cognium-ai`, and what each became: [MIGRATION.md](MIGRATION.md).
+`cognium-dev-v4.24.0` tag (`e5d75f6`, cogniumhq/cognium-dev #1466), then
+brought up to `cognium-dev` 4.25.0 (published 29 Nov 2026; see "From
+cognium-dev 4.25.0" below): the scan, metrics, SBOM, graph-fact and recheck
+code is that release's, so a behaviour difference against cognium-dev 4.25.0
+is a contract change listed below, not a port accident. Every command and flag
+of `cognium-dev` 4.25.0 and of `cognium-ai`, and what each became:
+[MIGRATION.md](MIGRATION.md).
+
+### From cognium-dev 4.25.0
+
+The CLI changes cognium-dev made after the 4.24.0 tag, carried into 5.0.0 so
+`cognium` is not behind the release it replaces:
+
+- **`--include-speculative`** reports the speculative rules (circle-ir
+  `includeSpeculative`): pass findings marked `confidence: 'medium'`/`'low'`
+  and flows tagged `speculative`, such as Flask IDOR (CWE-639). Off by
+  default; in a project scan it also works out the models the project gives an
+  owner (`pythonOwnedModels`).
+- **New sink types from circle-ir 4.25:** `idor` (CWE-639, medium),
+  `template_injection` (CWE-1336, critical) and `improper_type_validation`
+  (CWE-1287, low), with their help text.
+- **Taint findings name their source and steps.** JSON carries `source`
+  (`{ file, line }`) and, when the flow records them, `steps`; SARIF carries
+  them as `codeFlows`. Pass findings that follow the value themselves carry
+  their trace the same way. Messages are unchanged.
+- **A JSX `href` in a project on React 19 or later is reported at `low`**,
+  with a note, when circle-ir tags the flow `react-19:javascript-url-blocked`.
+- **A Java path-traversal finding from the tool's own arguments says so**
+  (`tool-arguments:local-input`); it stays at its severity, and at equal
+  severity a sink keeps the finding that is not from the tool's arguments.
+- **Vue single-file components (`.vue`)** are scanned; `--language vue`
+  selects them.
+- **Skipped files are reported.** Files the walk finds but no analyser
+  handles are counted by extension in the JSON summary
+  (`unsupportedFiles`, `unsupportedFilesByExtension`), in the SARIF run, on
+  stderr when nothing is scanned, and with `--verbose`.
+- JS/TS ORM evidence (`jsOrmEvidence`) is worked out once for a project scan,
+  as cognium-dev 4.25.0 does.
+
+Tests ported with it: `tool-arguments`, `vue-scan`, `include-speculative`,
+`include-speculative-query-cast`, `scan-report` (its empty-scan cases pass
+`--allow-empty`, since nothing to scan exits 2 in 5.0) and
+`sarif-conformance`, plus the new formatter cases.
 
 ### Added
 

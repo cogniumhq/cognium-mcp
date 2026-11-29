@@ -19,6 +19,9 @@ import {
   type AnalyzerOptions as CircleAnalyzerOptions,
   type CircleIR,
   javaProjectOpensResponseStream,
+  jsOrmEvidence,
+  pythonProjectOwnedModels,
+  TOOL_ARGUMENTS_TAG,
   parseNpmDependencies, parseNpmLockDependencies,
   parsePnpmLockDependencies, parseYarnLockDependencies, pnpmLockImporters,
   parsePypiDependencies, parsePyprojectDependencies, parsePoetryLockDependencies,
@@ -37,8 +40,8 @@ import {
 import {
   formatResults, formatJSON, formatSARIF,
   scanNotifications,
-  SINK_SEVERITY, SINK_CWE,
-  applyTagSeverityDowngrade, termSafe,
+  SINK_SEVERITY,
+  flowVulnerability, passFindingVulnerability, termSafe, unsupportedFilesText, unsupportedFileTotal,
   type ScanResult, type CrossFileData, type ProjectProfileSummary,
   anyPartial,
 } from './formatters.js';
@@ -389,6 +392,7 @@ const LANG_MAP: Record<string, string> = {
   '.bash': 'bash',
   '.html': 'html',
   '.htm': 'html',
+  '.vue': 'vue',
 };
 
 interface ScanOptions {
@@ -445,6 +449,12 @@ interface ScanOptions {
    * stderr and exit before running analysis. Added in 3.106.0.
    */
   projectProfileExplain?: boolean;
+  /**
+   * `--include-speculative`: circle-ir `AnalyzerOptions.includeSpeculative`.
+   * Also reports the speculative rules' findings (`confidence: 'medium'` /
+   * `'low'` pass findings, flows tagged `speculative` such as Flask IDOR).
+   */
+  includeSpeculative?: boolean;
 }
 
 interface MetricsOptions {
@@ -471,6 +481,10 @@ interface MetricsOptions {
  * twice. Collapse by `(type, line)`, keeping the highest-severity entry and
  * preserving order. Pure dedup: never drops the last entry for a key, so it
  * cannot hide a finding.
+ *
+ * At equal severity an entry not from the tool's own arguments wins over one
+ * that is, so a sink reads "input from the tool's own arguments" only when
+ * every flow into it does.
  */
 const VULN_SEVERITY_RANK: Record<string, number> = { critical: 3, high: 2, medium: 1, low: 0 };
 export function dedupeVulnerabilities(
@@ -478,14 +492,19 @@ export function dedupeVulnerabilities(
 ): ScanResult['vulnerabilities'] {
   const best = new Map<string, ScanResult['vulnerabilities'][number]>();
   const order: string[] = [];
+  const fromToolArguments = (v: ScanResult['vulnerabilities'][number]) => v.tags?.includes(TOOL_ARGUMENTS_TAG) === true;
   for (const v of vulns) {
     const key = `${v.type}:${v.line}`;
     const current = best.get(key);
     if (current === undefined) {
       best.set(key, v);
       order.push(key);
-    } else if ((VULN_SEVERITY_RANK[v.severity] ?? -1) > (VULN_SEVERITY_RANK[current.severity] ?? -1)) {
-      best.set(key, v);
+    } else {
+      const rank = VULN_SEVERITY_RANK[v.severity] ?? -1;
+      const currentRank = VULN_SEVERITY_RANK[current.severity] ?? -1;
+      if (rank > currentRank || (rank === currentRank && fromToolArguments(current) && !fromToolArguments(v))) {
+        best.set(key, v);
+      }
     }
   }
   return order.map(k => best.get(k)!);
@@ -611,6 +630,30 @@ interface CollectFilesOptions {
   skipped?: SkippedPath[];
   /** S4: the scan root's real path, set by the top-level call. */
   rootReal?: string;
+  /**
+   * Files the walk found but no analyser handles, counted by lower-case
+   * extension (`(none)` for a file without one). The walk adds to it; the
+   * caller reports the counts. A file left out by `--language`, an
+   * include/exclude pattern, `--exclude-tests` or the dot-file rule is not
+   * counted, nor is a resource file the analysis reads (`*.properties`,
+   * `*.plist`).
+   */
+  unsupported?: Map<string, number>;
+}
+
+/** Resource files the analysis reads although they are not source code (#591, #1311). */
+const RESOURCE_FILE_RE = /\.(?:properties|plist)$/i;
+
+/** The key a file is counted under in `CollectFilesOptions.unsupported`. */
+export function unsupportedExtensionKey(filePath: string): string {
+  return extname(filePath).toLowerCase() || '(none)';
+}
+
+/** `CollectFilesOptions.unsupported` as a plain object, extensions in name order. */
+export function unsupportedCounts(unsupported: ReadonlyMap<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const ext of [...unsupported.keys()].sort()) out[ext] = unsupported.get(ext) as number;
+  return out;
 }
 
 export interface SkippedPath {
@@ -681,18 +724,16 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
     if (excludeTests && isTestFile(targetPath)) {
       return files;
     }
+    const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
+    const patternsAllow = (): boolean =>
+      !(includePatterns && includePatterns.length > 0 && !matchesAnyPattern(relativePath, includePatterns))
+      && !(excludePatterns && matchesAnyPattern(relativePath, excludePatterns));
     if (fileMatchesLanguage(targetPath, language)) {
       // Apply include/exclude patterns
-      const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
-      if (includePatterns && includePatterns.length > 0) {
-        if (!matchesAnyPattern(relativePath, includePatterns)) {
-          return files;
-        }
-      }
-      if (excludePatterns && matchesAnyPattern(relativePath, excludePatterns)) {
-        return files;
-      }
-      files.push(targetPath);
+      if (patternsAllow()) files.push(targetPath);
+    } else if (options.unsupported && detectLanguage(targetPath) === null && !RESOURCE_FILE_RE.test(targetPath) && patternsAllow()) {
+      const ext = unsupportedExtensionKey(targetPath);
+      options.unsupported.set(ext, (options.unsupported.get(ext) ?? 0) + 1);
     }
   } else if (pathStat.isDirectory()) {
     // #1025: a scan path that is itself a skipped directory (`scan ./coverage`)
@@ -796,6 +837,8 @@ export async function collectResourceFiles(
 interface AnalyzeOptions {
   passOptions?: PassOptions;
   disabledPasses?: string[];
+  /** `--include-speculative`, circle-ir `includeSpeculative`. */
+  includeSpeculative?: boolean;
   /** Per-file analysis time limit (ms), circle-ir `fileTimeoutMs` (#1007). 0/absent = off. */
   fileTimeoutMs?: number;
   /** S3: the hard bound behind `fileTimeoutMs`; its hooks go to circle-ir `onFileStart` / `onFileEnd`. */
@@ -862,6 +905,7 @@ async function scanFile(filePath: string, language: string, analyzeOpts?: Analyz
     const result = await analyze(code, filePath, language as SupportedLanguage, {
       passOptions: analyzeOpts?.passOptions,
       disabledPasses: analyzeOpts?.disabledPasses,
+      ...(analyzeOpts?.includeSpeculative ? { includeSpeculative: true } : {}),
       ...(analyzeOpts?.projectProfile !== undefined ? { projectProfile: analyzeOpts.projectProfile } : {}),
       ...(analyzeOpts?.fileTimeoutMs ? { fileTimeoutMs: analyzeOpts.fileTimeoutMs } : {}),
       ...(analyzeOpts?.watchdog ? { onFileStart: analyzeOpts.watchdog.onFileStart, onFileEnd: analyzeOpts.watchdog.onFileEnd } : {}),
@@ -869,28 +913,11 @@ async function scanFile(filePath: string, language: string, analyzeOpts?: Analyz
     });
 
     // Security findings from taint flows
-    const vulnerabilities: ScanResult['vulnerabilities'] = (result.taint.flows || []).map(flow => ({
-      type: flow.sink_type,
-      severity: applyTagSeverityDowngrade(SINK_SEVERITY[flow.sink_type] ?? 'high', flow.tags),
-      message: `${flow.sink_type} vulnerability: tainted data flows from line ${flow.source_line} to line ${flow.sink_line}`,
-      line: flow.sink_line,
-      cwe: SINK_CWE[flow.sink_type],
-      category: 'security',
-      ...(flow.tags && flow.tags.length > 0 ? { tags: [...flow.tags] } : {}),
-    }));
+    const vulnerabilities: ScanResult['vulnerabilities'] = (result.taint.flows || []).map(flow => flowVulnerability(flow, filePath));
 
     // Quality findings from analysis passes (dead-code, missing-await, n-plus-one, etc.)
     for (const finding of (result.findings ?? []) as SastFinding[]) {
-      vulnerabilities.push({
-        type: finding.rule_id,
-        severity: finding.severity,
-        message: finding.message,
-        line: finding.line,
-        cwe: finding.cwe,
-        fix: finding.fix,
-        category: finding.category ?? 'reliability',
-        ...(finding.tags && finding.tags.length > 0 ? { tags: [...finding.tags] } : {}),
-      });
+      vulnerabilities.push(passFindingVulnerability(finding));
     }
 
     const parseErrors = parseErrorsOf(result);
@@ -1110,6 +1137,13 @@ async function scanProject(
     // another file. `analyzeProject` decides this for its own per-file loop;
     // the worker pool below analyses each file without it, so pass it here.
     ...(javaProjectOpensResponseStream(filesWithCode) ? { javaOpensResponseStream: true } : {}),
+    // The same for what a JS/TS module defines as an ORM model or repository.
+    jsOrmEvidence: jsOrmEvidence(filesWithCode),
+    // The speculative Flask IDOR rule needs the models the project gives an
+    // owner, usually declared in another module; worked out here for the same reason.
+    ...(analyzeOpts?.includeSpeculative
+      ? { includeSpeculative: true, pythonOwnedModels: pythonProjectOwnedModels(filesWithCode) }
+      : {}),
   };
   // #1324: with more than one thread, the per-file phase runs on a worker pool.
   // At one thread this is the in-process loop, unchanged.
@@ -1122,26 +1156,9 @@ async function scanProject(
   }
 
   const results: ScanResult[] = projectResult.files.map(({ file, analysis }) => {
-    const vulnerabilities: ScanResult['vulnerabilities'] = (analysis.taint.flows || []).map(flow => ({
-      type: flow.sink_type,
-      severity: applyTagSeverityDowngrade(SINK_SEVERITY[flow.sink_type] ?? 'high', flow.tags),
-      message: `${flow.sink_type} vulnerability: tainted data flows from line ${flow.source_line} to line ${flow.sink_line}`,
-      line: flow.sink_line,
-      cwe: SINK_CWE[flow.sink_type],
-      category: 'security',
-      ...(flow.tags && flow.tags.length > 0 ? { tags: [...flow.tags] } : {}),
-    }));
+    const vulnerabilities: ScanResult['vulnerabilities'] = (analysis.taint.flows || []).map(flow => flowVulnerability(flow, file));
     for (const finding of (analysis.findings ?? []) as SastFinding[]) {
-      vulnerabilities.push({
-        type: finding.rule_id,
-        severity: finding.severity,
-        message: finding.message,
-        line: finding.line,
-        cwe: finding.cwe,
-        fix: finding.fix,
-        category: finding.category ?? 'reliability',
-        ...(finding.tags && finding.tags.length > 0 ? { tags: [...finding.tags] } : {}),
-      });
+      vulnerabilities.push(passFindingVulnerability(finding));
     }
     const parseErrors = parseErrorsOf(analysis);
     return { file, vulnerabilities: dedupeVulnerabilities(vulnerabilities), ...(parseErrors ? { parseErrors } : {}) };
@@ -1465,6 +1482,7 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
     }
 
     const skippedPaths: SkippedPath[] = [];
+    const unsupported = new Map<string, number>();
     const files = await collectFiles(absPath, {
       language: options.language,
       excludeTests: options.excludeTests,
@@ -1472,17 +1490,27 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
       excludePatterns: config?.exclude,
       basePath: absPath,
       skipped: skippedPaths,
+      unsupported,
     });
     for (const p of skippedPaths) {
       if (p.reason !== 'symlink inside the scan root') console.error(colors.yellow(`⚠ Not scanned: ${termSafe(relative(absPath, p.path) || p.path)} (${p.reason})`));
     }
+    const unsupportedFiles = unsupportedCounts(unsupported);
+    const unsupportedTotal = unsupportedFileTotal(unsupportedFiles);
 
     if (files.length === 0) {
       if (spin) spin.warn('No supported files found');
+      if (!options.quiet && unsupportedTotal > 0) {
+        console.error(colors.dim(`${unsupportedTotal} file(s) skipped: no analyser for their type (${termSafe(unsupportedFilesText(unsupportedFiles))})`));
+      }
       // A JSON or SARIF report, and any -o file, is still written: a CI step
-      // that uploads it must get a valid empty run, not a missing file.
+      // that uploads it must get a valid empty run, not a missing file. It
+      // names the files that were skipped.
       if (options.format !== 'text' || options.output) {
-        const empty = options.format === 'json' ? formatJSON([]) : options.format === 'sarif' ? formatSARIF([]) : formatResults([]);
+        const skipped: CrossFileData | undefined = unsupportedTotal > 0
+          ? { taintPaths: [], crossFileCalls: [], filesTotal: 0, filesAnalysed: 0, unsupportedFiles }
+          : undefined;
+        const empty = options.format === 'json' ? formatJSON([], skipped) : options.format === 'sarif' ? formatSARIF([], skipped) : formatResults([], undefined, skipped);
         writeReport(empty, options.output);
       }
       // cognium 5 (cognium-ai 5.0.0's rule): nothing to
@@ -1538,6 +1566,7 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
     const analyzeOpts: AnalyzeOptions = {
       passOptions,
       disabledPasses,
+      ...(options.includeSpeculative ? { includeSpeculative: true } : {}),
       ...(options.fileTimeoutMs ? { fileTimeoutMs: options.fileTimeoutMs } : {}),
       ...(resolvedProfiles
         ? { projectProfile: resolvedProfiles }
@@ -1564,6 +1593,7 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
       results = projectScan.results;
       crossFileData = projectScan.crossFileData;
       if (skippedPaths.length > 0) crossFileData = { ...crossFileData, skippedPaths: skippedPaths.map(p => ({ path: relative(absPath, p.path) || p.path, reason: p.reason })) };
+      if (unsupportedTotal > 0) crossFileData = { ...crossFileData, unsupportedFiles };
     } else {
       if (spin) spin.text = `Scanning ${files.length} file(s)...`;
 
@@ -1816,6 +1846,9 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
         }
         if (partlyParsed > 0) {
           writeStdout(colors.yellow(`${partlyParsed} file(s) had syntax errors; findings in them may be incomplete`) + '\n');
+        }
+        if (options.verbose && unsupportedTotal > 0) {
+          writeStdout(colors.dim(`${unsupportedTotal} file(s) skipped: no analyser for their type (${termSafe(unsupportedFilesText(unsupportedFiles))})`) + '\n');
         }
       }
     }
@@ -2717,6 +2750,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       projectProfile: parseProjectProfileArg(options['project-profile']),
       noProjectProfile: options['no-project-profile'] === true,
       projectProfileExplain: options['project-profile-explain'] === true,
+      includeSpeculative: options['include-speculative'] === true,
       failOnPartial: options['fail-on-partial'] === true,
       allowEmpty: options['allow-empty'] === true,
     };

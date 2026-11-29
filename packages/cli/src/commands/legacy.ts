@@ -15,7 +15,7 @@ interface Opt {
   readonly help: string;
 }
 
-const LANGUAGE: Opt = { flags: '-l, --language <lang>', key: 'language', help: 'only files of this language (bash|csharp|go|html|java|javascript|typescript|python|rust)' };
+const LANGUAGE: Opt = { flags: '-l, --language <lang>', key: 'language', help: 'only files of this language (bash|csharp|go|html|java|javascript|typescript|python|rust|vue)' };
 const OUTPUT: Opt = { flags: '-o, --output <file>', key: 'output', help: 'write to a file instead of stdout' };
 const QUIET: Opt = { flags: '-q, --quiet', key: 'quiet', help: 'no progress output' };
 const PROFILE: Opt = { flags: '-p, --profile <file>', key: 'profile', help: 'config file [default: cognium.config.json]' };
@@ -54,6 +54,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--project-profile <p>', key: 'project-profile', help: 'force the project profile shape/env, e.g. library/production' },
       { flags: '--no-project-profile', key: 'no-project-profile', help: 'turn project-profile detection off' },
       { flags: '--project-profile-explain', key: 'project-profile-explain', help: 'print detected profiles and their reasons, then exit' },
+      { flags: '--include-speculative', key: 'include-speculative', help: 'also report speculative rules (heuristic findings with known false-positive modes, such as Flask IDOR, CWE-639)' },
       { flags: '--cross-file-budget-ms <n>', key: 'cross-file-budget-ms', help: 'wall-time budget for the cross-file phase [default: 300000; 0 = unlimited]' },
       { flags: '--max-project-source-chars <n>', key: 'max-project-source-chars', help: 'cap the per-file phase by total source characters [default: scaled to the heap]' },
       { flags: '--fail-on-partial', key: 'fail-on-partial', help: 'exit 3 when a file was not analysed whole and nothing else failed the run' },

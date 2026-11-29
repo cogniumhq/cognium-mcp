@@ -52,7 +52,7 @@ come from the optional `circle-ir-ai` module (PolyForm-NC):
 
 ### From `cognium-dev` 4.x
 
-| cognium-dev 4.24.0 | cognium 5.0.0 |
+| cognium-dev 4.25.0 | cognium 5.0.0 |
 | --- | --- |
 | `cognium-dev scan <path> [flags]` | `cognium scan [path] [flags]` — every flag kept (`-l`, `-f`, `-o`, `-q`, `--severity`, `--category`, `--exclude-cwe`, `--exclude-tests`, `--file-timeout-ms`, …); `[path]` defaults to `.`; adds `--fail-on-partial` and `--allow-empty` |
 | `cognium-dev metrics <path>` | `cognium metrics <path>` |
