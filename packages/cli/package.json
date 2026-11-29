@@ -71,7 +71,7 @@
     "provenance": true
   },
   "dependencies": {
-    "@cognium/mcp-server": "0.10.0",
+    "@cognium/mcp-server": "1.0.0",
     "@cognium/project-profile-detect": "1.1.2",
     "@modelcontextprotocol/client": "^2.4.0",
     "circle-ir": "4.25.0",

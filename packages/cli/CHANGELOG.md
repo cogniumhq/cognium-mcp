@@ -12,7 +12,7 @@ and the `cognium-ai` command line.
 
 ## [5.0.0] - 2026-11-28 (unpublished)
 
-Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server` **0.10.0**
+Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server` **1.0.0**
 (both exact). Ported from `cognium-dev` `packages/cli` at the
 `cognium-dev-v4.24.0` tag (`e5d75f6`, cogniumhq/cognium-dev #1466), then
 brought up to `cognium-dev` 4.25.0 (published 29 Nov 2026; see "From
