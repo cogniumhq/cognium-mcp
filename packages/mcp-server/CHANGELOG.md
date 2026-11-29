@@ -8,15 +8,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.10.0] - 2026-11-28 (unpublished)
 
-Tested against `circle-ir` **4.24.0** (was 4.23.0). Released together with
+Tested against `circle-ir` **4.25.0** (was 4.23.0). Released together with
 `cognium` 5.0.0, the one CLI, which lives beside the server in this repository
 (`packages/cli`), depends on this exact server version and pins the same
 `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on
-circle-ir 4.24 (the release train: `npm run check:train`).
+circle-ir 4.25 (the release train: `npm run check:train`).
 
 ### Changed
 
-- **`circle-ir` pin 4.23.0 → 4.24.0** (exact), the same pin as `cognium` 5.0.0.
+- **`circle-ir` pin 4.23.0 → 4.25.0** (exact), the same pin as `cognium` 5.0.0 and `circle-ir-ai` 4.41.0.
 
 ### Added
 

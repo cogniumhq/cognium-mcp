@@ -3,7 +3,7 @@
  *
  * circle-ir 4.25.0 exports the registry as code (`PASS_REGISTRY`,
  * `shippedPasses()`, cognium-dev #1491); the CLI and the server's
- * `cognium://passes` both read it. This package pins circle-ir 4.24.0,
+ * `cognium://passes` both read it. This package pins circle-ir 4.25.0,
  * which does not have it yet, so the adapter reads the export when the
  * installed circle-ir has it and otherwise falls back to the cognium-dev 4.24
  * listing. Follow-up: on the circle-ir 4.25 pin, drop the fallback.

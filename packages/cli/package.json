@@ -74,7 +74,7 @@
     "@cognium/mcp-server": "0.10.0",
     "@cognium/project-profile-detect": "1.1.2",
     "@modelcontextprotocol/client": "^2.4.0",
-    "circle-ir": "4.24.0",
+    "circle-ir": "4.25.0",
     "commander": "^15.1.0"
   },
   "peerDependencies": {

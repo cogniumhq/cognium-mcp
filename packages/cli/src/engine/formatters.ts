@@ -281,6 +281,9 @@ export const SINK_SEVERITY: Record<SinkType, string> = {
   prototype_pollution: 'high',
   regex_dos: 'high',
   unsafe_memory: 'high',
+  template_injection: 'critical',
+  idor: 'medium',
+  improper_type_validation: 'low',
 };
 
 export const SINK_CWE: Record<SinkType, string> = {
@@ -314,6 +317,9 @@ export const SINK_CWE: Record<SinkType, string> = {
   prototype_pollution: 'CWE-1321',
   regex_dos: 'CWE-1333',
   unsafe_memory: 'CWE-119',
+  template_injection: 'CWE-1336',
+  idor: 'CWE-639',
+  improper_type_validation: 'CWE-1287',
 };
 
 // Help text for each vulnerability type
@@ -365,6 +371,18 @@ const VULNERABILITY_HELP: Record<string, { description: string; fix: string }> =
   code_injection: {
     description: 'User input is evaluated as code (eval, script execution, etc.)',
     fix: 'Never execute user input as code. Use safe alternatives like JSON parsing'
+  },
+  template_injection: {
+    description: 'User input is used as the source text of a server-side template, so template directives in it run in the template engine',
+    fix: 'Load templates from fixed files or constants and pass user input only as data to the rendering context'
+  },
+  idor: {
+    description: 'A record named by a URL parameter is deleted or changed without checking that the user may act on it',
+    fix: 'Scope the query to the current user or compare the record owner and return 403; or require a role or permission for the route'
+  },
+  improper_type_validation: {
+    description: 'A query value is used as a string without a type check, so string checks such as .includes() answer for the wrong shape',
+    fix: 'Check typeof x === "string" before using the value, convert it with String(x), or parse the query with a schema and use the parsed result'
   },
   log_injection: {
     description: 'User input in logs can inject fake log entries or exploit log viewers',
