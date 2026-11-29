@@ -5,7 +5,7 @@
  *
  * Contract: C4 0.5.0 §11 and §11c (techspec
  * `services/cognium-engine/reference/engine-tool-contract.md`). The answer is
- * the object `cognium-dev depcalls -f json` prints — circle-ir's
+ * the object `cognium depcalls -f json` (formerly `cognium-dev depcalls`) prints — circle-ir's
  * `dependency-calls@0.1` result, unchanged — inside this server's envelope.
  * It is computed by `@cognium/code-facts`' `runDependencyCalls`, so the CLI,
  * the static capability a Conformis adapter calls and this tool give one

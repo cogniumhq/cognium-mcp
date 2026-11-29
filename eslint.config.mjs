@@ -29,6 +29,8 @@ export default tseslint.config(
       // Code the tests analyse, not code this repo runs: it is deliberately
       // vulnerable and in whatever style the case needs.
       '**/tests/fixtures/**/project/**',
+      // The cognium CLI's scan fixtures: deliberately broken or minified input.
+      'packages/cli/tests/fixtures/**',
     ],
   },
   js.configs.recommended,
