@@ -9,10 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.9.3] - 2026-11-27
 
 Tested against `circle-ir` **4.25.0** (was 4.23.0; 4.24.0 was not shipped in
-a server release). The optional module to pair it with is the `circle-ir-ai`
-release built on 4.25.0 (the release train: `npm run check:train`). A patch
-from the 0.9.2 release commit: the pin moves and nothing else, so the tool
-list and every schema are the same as 0.9.2.
+a server release). The optional module to pair it with is `circle-ir-ai`
+**4.41.0**, built on 4.25.0 (the release train: `npm run check:train`). A
+patch from the 0.9.2 release commit: the pin moves and nothing else, so the
+tool list and every schema are the same as 0.9.2.
 `analyze_dependencies` reading npm projects (#52, on `main`) is still not in
 this release.
 
@@ -37,10 +37,10 @@ this release.
   Flask IDOR and an untyped query value cast with `as string` are speculative.
   `@cognium/code-facts` 0.1.0 needs `circle-ir` `>=4.18.0`, so a single
   `circle-ir` is still installed.
-- **Optional peer `circle-ir-ai` `>=4.34.0` → `>=4.40.0`.** A module built on
+- **Optional peer `circle-ir-ai` `>=4.34.0` → `>=4.41.0`.** A module built on
   another `circle-ir` minor is refused at load, so circle-ir-ai 4.34.0 to
-  4.38.0 (all on 4.23.0) would silently drop the module's tools. **Upgrade
-  circle-ir-ai to 4.40.0 together with the server.**
+  4.38.0 (on 4.23.0) and 4.40.0 (on 4.24.0) would silently drop the module's
+  tools. **Upgrade circle-ir-ai to 4.41.0 together with the server.**
 
 ## [0.9.2] - 2026-11-20
 

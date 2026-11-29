@@ -72,7 +72,7 @@
     "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "circle-ir-ai": ">=4.40.0"
+    "circle-ir-ai": ">=4.41.0"
   },
   "peerDependenciesMeta": {
     "circle-ir-ai": {
