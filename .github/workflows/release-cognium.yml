@@ -34,6 +34,12 @@ jobs:
             echo "tag cognium-v$tag does not match packages/cli version $version" >&2
             exit 1
           fi
+      # Trusted publishing (OIDC) needs npm 11.5.1 or later; Node 22 ships npm 10,
+      # which has no OIDC exchange and publishes unauthenticated (a 404 on PUT).
+      - name: npm with trusted publishing
+        run: |
+          npm install -g npm@^11.5.1
+          npm --version
       - run: npm ci
       - run: npm run check:pins
       - run: npm run build
