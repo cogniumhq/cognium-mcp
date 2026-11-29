@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.9.3] - 2026-11-27
+## [0.9.3] - 2026-11-29
 
 Tested against `circle-ir` **4.25.0** (was 4.23.0; 4.24.0 was not shipped in
 a server release). The optional module to pair it with is `circle-ir-ai`
