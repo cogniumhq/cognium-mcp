@@ -10,6 +10,14 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.0.1] - 2026-11-30 (unpublished)
+
+Tested against `circle-ir` **4.26.0** and `@cognium/mcp-server` **1.0.1** (both exact). No command or flag changes; Python `log_injection` results follow circle-ir 4.26.0.
+
+### Changed
+
+- **`circle-ir` pin 4.25.0 → 4.26.0** (exact) and `@cognium/mcp-server` 1.0.0 → 1.0.1. circle-ir 4.26.0 keeps raw values in the Python log value-shape check (cogniumhq/cognium-dev#1508).
+
 ## [5.0.0] - 2026-11-28 (unpublished)
 
 Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server` **1.0.0**

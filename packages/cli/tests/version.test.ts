@@ -10,7 +10,7 @@ describe('version', () => {
   });
   it('version prints cognium, circle-ir, the server and the licence state', () => {
     const out = cognium(['version']).stdout;
-    expect(out).toMatch(/^cognium 5\.0\.0/m);
+    expect(out).toMatch(new RegExp(`^cognium ${version.replaceAll('.', '\\.')}$`, 'm'));
     expect(out).toMatch(/^circle-ir \d+\.\d+\.\d+/m);
     expect(out).toMatch(/^@cognium\/mcp-server \d/m);
     expect(out).toMatch(/^licence state: floor/m);

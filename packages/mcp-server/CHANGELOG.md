@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-11-30 (unpublished)
+
+Tested against `circle-ir` **4.26.0**. No tool, input or schema changes. Released together with `cognium` 5.0.1, which depends on this exact server version and pins the same `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on circle-ir 4.26 (the release train: `npm run check:train`).
+
+### Changed
+
+- **`circle-ir` pin 4.25.0 → 4.26.0** (exact). circle-ir 4.26.0 keeps raw values in the Python log value-shape check (cogniumhq/cognium-dev#1508).
+
 ## [1.0.0] - 2026-11-29
 
 **Major: one output schema changes** (`analyze_dependencies.advisoryDb`, below); every other tool, input and schema is the same as 0.9.3, and the input changes are additive. Tested against `circle-ir` **4.25.0** (the pin 0.9.3 already shipped). Released together with
