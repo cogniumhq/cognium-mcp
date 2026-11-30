@@ -20,6 +20,7 @@ Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](h
 | `cognium sbom <path>` | CycloneDX 1.5 or SPDX 2.3 from your manifests |
 | `cognium deps [path]` | known advisories in Maven, Gradle and npm dependencies, from an OSV snapshot (`cognium deps snapshot` fetches one) |
 | `cognium deadcode` · `reach` · `entries` · `depcalls` | graph facts: dead code, removal reach, entry points, calls into a Maven artifact |
+| `cognium callers` · `callees` | who calls a method, what a method calls, each answer with its tier (MCP `find_callers` / `find_callees`) |
 | `cognium recheck` | re-check a code fix against its baseline |
 | `cognium passes` | the analysis passes |
 | `cognium mcp` | the MCP server over stdio (same as `npx @cognium/mcp-server`) |
@@ -57,7 +58,7 @@ come from the optional `circle-ir-ai` module (PolyForm-NC):
 | `cognium-dev scan <path> [flags]` | `cognium scan [path] [flags]` — every flag kept (`-l`, `-f`, `-o`, `-q`, `--severity`, `--category`, `--exclude-cwe`, `--exclude-tests`, `--file-timeout-ms`, …); `[path]` defaults to `.`; adds `--fail-on-partial` and `--allow-empty` |
 | `cognium-dev metrics <path>` | `cognium metrics <path>` |
 | `cognium-dev sbom <path>` | `cognium sbom <path>` |
-| `cognium-dev deadcode` / `reach` / `entries` / `depcalls` | same names, same flags |
+| `cognium-dev deadcode` / `reach` / `entries` / `depcalls` | same names, same flags; since 5.1, `-f json` of `deadcode` / `reach` / `depcalls` is the MCP tool's answer (`projectRoot`, …) |
 | `cognium-dev recheck` | `cognium recheck` |
 | `cognium-dev list-passes [cat]` | `cognium passes [cat]` (`list-passes` is an alias in 5.x) |
 | `cognium-dev init` | `cognium init` |

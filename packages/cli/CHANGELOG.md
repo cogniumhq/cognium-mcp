@@ -10,6 +10,58 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.1.0] - unreleased
+
+**One answer between the CLI and MCP** (one-CLI plan, spec A3 / OC7; techspec
+#861 P0). Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server`
+**1.1.0** (both exact). If cognium-mcp #76 (circle-ir 4.26.0, server 1.0.1,
+cognium 5.0.1) lands first, this entry moves to `circle-ir` 4.26.0 and server
+1.1.0 on that pin when the branch is brought up to date.
+
+### Changed
+
+- **`deadcode`, `reach` and `depcalls` with `-f json` print the MCP tool's
+  answer, byte for byte**: `find_dead_code`, `removal_reach` and
+  `dependency_calls`, computed by the server's own handlers (one
+  implementation, on one pin). This replaces the cognium-dev JSON shapes the
+  5.0 notes recorded as a gap: `root` is now `projectRoot` (`reach`: `base` /
+  `baseRef` are now `baselineRoot`), and the JSON gains the tool's `decision`
+  per fact, `decisions`, `entrySet`, `scope`, `truncated` and `provenance`;
+  `deadcode` lists only the facts asked for (`--verdicts`, default
+  `dead,may-be-live`, now passed as the tool's `verdicts`) and no longer
+  echoes `verdicts`. `depcalls -f json` is `@cognium/code-facts`'
+  `dependency-calls` answer in the tool's envelope (`facts`, `counts`,
+  `totalCalls`). The flags map one to one onto the tool's inputs (table in
+  `src/engine/graph-one-answer.ts`). Text and SARIF output are unchanged.
+- `reach --base <git ref>` still exports the ref to a temporary directory;
+  the JSON's `baselineRoot` is that directory, as the tool reports it.
+- Lists are not cut by default on the CLI (an MCP client gets 500 by
+  default, at most 5,000): a file on disk is not a model's context window.
+
+### Added
+
+- **`cognium callers [path]` and `cognium callees [path]`**: who calls a
+  method and what a method calls, as MCP `find_callers` / `find_callees`
+  answer it (Java, TypeScript / JavaScript, Python, Go, Rust, Bash, HTML).
+  `--symbol <fqn>` or `--site <file>:<line>:<method>`, `--language`,
+  `--tiers exact,polymorphic,inferred`, `--limit` (at most 1000), `-f text|json`,
+  `-o`. `-f json` is the tool's JSON text; every answer has its tier, every
+  unresolved site its reason, and `scope` says what was searched. Exit 0
+  whatever they find, 2 for a bad request.
+- **`--limit <n>`** on `deadcode`, `reach` and `depcalls` (with `-f json`):
+  the tool's `limit`.
+- **`ctx.analysis.stats()`** (module contract 1.1, additive): how many
+  analyses a run computed and how many `project()` calls reused one. One
+  analysis per root per run is shared by every module command and by
+  `scan --llm`. The circle-ir-ai side, its commands reading `ctx.analysis`
+  instead of parsing again, ships in a circle-ir-ai release; until then it
+  lists them in its module's `gaps`.
+- CI: the "one answer" gate compares `deadcode` / `reach` / `depcalls -f json`
+  with the MCP tool's text byte for byte, and `callers` / `callees` with the
+  tool's answer (all but the engine's `timing` and the per-process
+  `cacheHit`); `depcalls` reads a local jar fixture (no network). The
+  no-egress gate covers the new paths.
+
 ## [5.0.0] - 2026-11-28 (unpublished)
 
 Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server` **1.0.0**
@@ -103,12 +155,12 @@ Tests ported with it: `tool-arguments`, `vue-scan`, `include-speculative`,
 
 ### Not in 5.0.0 (recorded gaps)
 
-- `callers` / `callees` come in 5.1.
+- `callers` / `callees` come in 5.1 (done in 5.1.0).
 - One answer is checked in CI for `scan` (the finding set) and `deps`
   (by construction). `deadcode`, `reach` and `depcalls` keep the cognium-dev
   JSON shapes, which differ from the MCP tools' (`root` vs `projectRoot`, the
   `verdicts` filter, MCP's extra `decisions` / `entrySet`); making them one is
-  5.1 work.
+  5.1 work (done in 5.1.0).
 - A syntax error inside an HTML `<script>` reads `whole`: circle-ir 4.24 does
   not report parse errors from embedded scripts yet.
 - The OWASP BenchmarkJava `tp_loss=0` comparison against cognium-dev 4.24.0

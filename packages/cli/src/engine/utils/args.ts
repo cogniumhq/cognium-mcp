@@ -71,10 +71,10 @@ export const COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   ],
   metrics: ['language', 'l', 'format', 'f', 'output', 'o', 'quiet', 'q', 'category', 'exclude-tests', 'profile', 'p'],
   sbom: ['format', 'f', 'output', 'o', 'name', 'prod-only', 'prod', 'deterministic', 'license-map', 'profile', 'p'],
-  deadcode: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'verdicts', 'bound-registrations', 'exported-packages'],
-  reach: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'bound-registrations', 'base', 'exported-packages'],
+  deadcode: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'verdicts', 'bound-registrations', 'exported-packages', 'limit'],
+  reach: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'bound-registrations', 'base', 'exported-packages', 'limit'],
   entries: ['language', 'l', 'format', 'f', 'output', 'o', 'facts-arrow', 'facts-scheme', 'exported-packages'],
-  depcalls: ['language', 'l', 'format', 'f', 'output', 'o', 'artifact', 'jar', 'maven-repo'],
+  depcalls: ['language', 'l', 'format', 'f', 'output', 'o', 'artifact', 'jar', 'maven-repo', 'limit'],
   recheck: ['changed', 'changed-from', 'baseline', 'scope', 'expect-gone', 'renames', 'output', 'o'],
   'list-passes': [],
   init: [],
@@ -144,6 +144,8 @@ GRAPH FACT OPTIONS (deadcode, reach, entries, depcalls):
   --jar <file>               depcalls: the resolved jar to read packages from
   --maven-repo <dir>         depcalls: local Maven repository [default: $MAVEN_REPO_LOCAL,
                                else ~/.m2/repository]
+  --limit <n>                deadcode, reach, depcalls, with -f json: most items per list,
+                               as the MCP tool's limit [default: all]
   --facts-arrow <dir>        entries, Java only: also write the fact relations (facts@2 by
                                default) as Arrow IPC files plus manifest.json into <dir>;
                                the report itself is unchanged

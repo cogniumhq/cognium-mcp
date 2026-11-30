@@ -6,7 +6,7 @@ import { AI_COMMANDS, type CommandModule } from '../src/module-contract.js';
 import { installedCircleIr } from '../src/analysis.js';
 import { cognium } from './helpers.js';
 
-const BASE = ['scan', 'metrics', 'sbom', 'deadcode', 'reach', 'entries', 'depcalls', 'recheck', 'passes', 'init', 'version', 'doctor', 'license', 'mcp', 'deps'];
+const BASE = ['scan', 'metrics', 'sbom', 'deadcode', 'reach', 'entries', 'depcalls', 'recheck', 'passes', 'init', 'version', 'doctor', 'license', 'mcp', 'deps', 'callers', 'callees'];
 const mm = installedCircleIr().split('.').slice(0, 2).join('.');
 
 function fakeModule(range: string, seen: string[] = []): CommandModule {

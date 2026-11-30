@@ -145,7 +145,7 @@ export const findCalleesConfig = {
   annotations: READ_ONLY_ANNOTATIONS,
 } as const;
 
-interface NavigationArgs {
+export interface NavigationArgs {
   project_root: string;
   symbol?: string;
   site?: { file: string; line: number; method_name: string };

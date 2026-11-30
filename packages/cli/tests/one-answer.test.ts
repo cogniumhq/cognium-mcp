@@ -2,12 +2,29 @@
  * the CLI and the MCP tool give the same answer on the same
  * pin. `deps` calls the tool's handler, so it is equal by construction; `scan`
  * is compared on the finding set (file, line, rule), the part both shapes
- * carry. deadcode / reach / depcalls: see CHANGELOG 5.0.0 (shapes not yet one).
+ * carry. Since 5.1, `deadcode`, `reach` and `depcalls -f json` print the
+ * tool's JSON text byte for byte (one-CLI A3), and `callers` / `callees` give
+ * the `find_callers` / `find_callees` answer (all but the engine's `timing`).
+ *
+ * The MCP side goes over a real MCP transport (`callServerTool`: an in-memory
+ * client and server, the tool's schema and the server's confinement); the CLI
+ * side is the built binary in a child process.
  */
-import { describe, it, expect } from 'vitest';
-import { join } from 'node:path';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { callServerTool } from '../src/mcp-client.js';
-import { cognium, FIX } from './helpers.js';
+import { cognium, FIX, PKG } from './helpers.js';
+
+/** The server package's fixtures: one copy, read by both doors. */
+const SERVER_FIX = join(PKG, '..', 'mcp-server', 'tests', 'fixtures');
+
+async function mcpText(tool: string, args: Record<string, unknown>): Promise<string> {
+  const r = await callServerTool(tool, args);
+  expect(r.isError, r.text).toBe(false);
+  return r.text;
+}
 
 const key = (file: string, line: number, rule: string) => `${file}|${line}|${rule}`;
 
@@ -45,4 +62,156 @@ describe('one answer', () => {
       expect(strip(JSON.parse(cli.stdout))).toEqual(strip(mcp.structured!));
     }
   });
+
+  describe('graph facts, byte for byte (5.1)', () => {
+    const head = join(SERVER_FIX, 'graph-facts', 'head');
+    const base = join(SERVER_FIX, 'graph-facts', 'base');
+    const java = join(SERVER_FIX, 'graph-facts-java', 'head');
+
+    it('deadcode -f json is find_dead_code with the CLI default verdicts', async () => {
+      const cli = cognium(['deadcode', head, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(0);
+      expect(cli.stdout).toBe((await mcpText('find_dead_code', { project_root: head, verdicts: ['dead', 'may-be-live'] })) + '\n');
+    });
+
+    it('deadcode --verdicts live,may-be-live,dead is find_dead_code with no arguments but the root', async () => {
+      const cli = cognium(['deadcode', head, '-f', 'json', '--verdicts', 'live,may-be-live,dead']);
+      expect(cli.code, cli.stderr).toBe(0);
+      expect(cli.stdout).toBe((await mcpText('find_dead_code', { project_root: head })) + '\n');
+    });
+
+    it('deadcode maps --language, --root-kinds and --limit onto the tool inputs', async () => {
+      const cli = cognium(['deadcode', java, '-f', 'json', '-l', 'java', '--root-kinds', 'main,export', '--verdicts', 'dead', '--limit', '1']);
+      expect(cli.code, cli.stderr).toBe(0);
+      const mcp = await mcpText('find_dead_code', { project_root: java, language: 'java', root_kinds: ['main', 'export'], verdicts: ['dead'], limit: 1 });
+      expect(cli.stdout).toBe(mcp + '\n');
+    });
+
+    it('deadcode -f json -o writes the same bytes to the file', async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'cognium-dc-'));
+      try {
+        const out = join(dir, 'dc.json');
+        const cli = cognium(['deadcode', head, '-f', 'json', '-o', out]);
+        expect(cli.code, cli.stderr).toBe(0);
+        const { readFileSync } = await import('node:fs');
+        expect(readFileSync(out, 'utf8')).toBe((await mcpText('find_dead_code', { project_root: head, verdicts: ['dead', 'may-be-live'] })) + '\n');
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('reach --base <dir> -f json is removal_reach', async () => {
+      const cli = cognium(['reach', head, '--base', base, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(0);
+      expect(cli.stdout).toBe((await mcpText('removal_reach', { project_root: head, baseline_root: base })) + '\n');
+    });
+
+    it('a request the tool refuses exits 2 with the tool\'s words', async () => {
+      const cli = cognium(['reach', head, '--base', head, '-f', 'json']);
+      expect(cli.code).toBe(2);
+      const mcp = await callServerTool('removal_reach', { project_root: head, baseline_root: head });
+      expect(mcp.isError).toBe(true);
+      expect(cli.stderr).toContain(mcp.text.replace(/^Error: /, ''));
+    });
+
+    it('--limit is refused outside -f json', () => {
+      expect(cognium(['deadcode', head, '--limit', '5']).code).toBe(2);
+      expect(cognium(['deadcode', head, '-f', 'json', '--limit', '0']).code).toBe(2);
+    });
+  });
+
+  describe('depcalls, byte for byte (5.1), from a local jar', () => {
+    let tmp: string;
+    let subject: string;
+    let jarPath: string;
+    beforeAll(() => {
+      tmp = mkdtempSync(join(tmpdir(), 'cognium-depcalls-'));
+      subject = join(tmp, 'subject');
+      const files: Record<string, string> = {
+        'src/main/java/app/Reader.java':
+          'package app;\nimport org.yaml.snakeyaml.Yaml;\npublic class Reader {\n  public Object read(String s) { return new Yaml().load(s); }\n}\n',
+        'src/test/java/app/ReaderTest.java':
+          'package app;\nimport org.junit.jupiter.api.Test;\npublic class ReaderTest {\n  @Test void reads() { new Reader().read("a: 1"); }\n}\n',
+      };
+      for (const [p, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(subject, p)), { recursive: true });
+        writeFileSync(join(subject, p), text);
+      }
+      jarPath = join(tmp, 'snakeyaml-2.2.jar');
+      writeFileSync(jarPath, jar(['META-INF/MANIFEST.MF', 'org/yaml/snakeyaml/Yaml.class']));
+    });
+    afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+    it('depcalls --jar -f json is dependency_calls with jar_path', async () => {
+      const cli = cognium(['depcalls', subject, '--artifact', 'org.yaml:snakeyaml:2.2', '--jar', jarPath, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(0);
+      const mcp = await mcpText('dependency_calls', { project_root: subject, artifact: 'org.yaml:snakeyaml:2.2', jar_path: jarPath });
+      expect(cli.stdout).toBe(mcp + '\n');
+      expect(JSON.parse(cli.stdout)).toMatchObject({ packageSource: 'jar', jar: jarPath });
+    });
+  });
+
+  describe('callers / callees (5.1): the find_callers / find_callees answer', () => {
+    const root = join(SERVER_FIX, 'navigation', 'project');
+    // `timing` is the engine's wall clock; `cacheHit` is per process (A3 leaves both out).
+    const strip = (text: string): Record<string, unknown> => {
+      const { timing: _t, cacheHit: _c, ...rest } = JSON.parse(text) as Record<string, unknown>;
+      return rest;
+    };
+    for (const [cmd, tool, symbol] of [
+      ['callers', 'find_callers', 'app.Config.url'],
+      ['callees', 'find_callees', 'app.Caller.viaInterface'],
+    ] as const) {
+      it(`${cmd} --symbol -f json`, async () => {
+        const cli = cognium([cmd, root, '--symbol', symbol, '-f', 'json']);
+        expect(cli.code, cli.stderr).toBe(0);
+        expect(strip(cli.stdout)).toEqual(strip(await mcpText(tool, { project_root: root, symbol })));
+      });
+      it(`${cmd} --tiers exact --limit 1 -f json`, async () => {
+        const cli = cognium([cmd, root, '--symbol', symbol, '--tiers', 'exact', '--limit', '1', '-f', 'json']);
+        expect(cli.code, cli.stderr).toBe(0);
+        expect(strip(cli.stdout)).toEqual(strip(await mcpText(tool, { project_root: root, symbol, tiers: ['exact'], limit: 1 })));
+      });
+      it(`${cmd} text names the symbol and the tiers`, () => {
+        const cli = cognium([cmd, root, '--symbol', symbol]);
+        expect(cli.code, cli.stderr).toBe(0);
+        expect(cli.stdout).toContain(symbol);
+        expect(cli.stdout).toMatch(/answer\(s\)/);
+      });
+    }
+    it('callers needs --symbol or --site, not both (exit 2)', () => {
+      expect(cognium(['callers', root]).code).toBe(2);
+      expect(cognium(['callers', root, '--symbol', 'a.B.c', '--site', 'app/Caller.java:3:url']).code).toBe(2);
+      expect(cognium(['callers', root, '--site', 'no-line']).code).toBe(2);
+    });
+    it('callers --site is the tool\'s site query', async () => {
+      const site = { file: 'app/Caller.java', line: 1, method_name: 'url' };
+      const cli = cognium(['callers', root, '--site', `${site.file}:${site.line}:${site.method_name}`, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(0);
+      expect(strip(cli.stdout)).toEqual(strip(await mcpText('find_callers', { project_root: root, site })));
+    });
+  });
 });
+
+/** A zip of empty stored entries: enough central directory to list names (as the server's tests build one). */
+function jar(names: string[]): Uint8Array {
+  const enc = new TextEncoder();
+  const b: number[] = [];
+  const u16 = (n: number) => b.push(n & 0xff, (n >>> 8) & 0xff);
+  const u32 = (n: number) => { u16(n & 0xffff); u16((n >>> 16) & 0xffff); };
+  const at: number[] = [];
+  for (const n of names) {
+    at.push(b.length);
+    const e = enc.encode(n);
+    u32(0x04034b50); u16(20); u16(0); u16(0); u16(0); u16(0); u32(0); u32(0); u32(0); u16(e.length); u16(0); b.push(...e);
+  }
+  const cd = b.length;
+  names.forEach((n, i) => {
+    const e = enc.encode(n);
+    u32(0x02014b50); u16(20); u16(20); u16(0); u16(0); u16(0); u16(0); u32(0); u32(0); u32(0);
+    u16(e.length); u16(0); u16(0); u16(0); u16(0); u32(0); u32(at[i]); b.push(...e);
+  });
+  const size = b.length - cd;
+  u32(0x06054b50); u16(0); u16(0); u16(names.length); u16(names.length); u32(size); u32(cd); u16(0);
+  return Uint8Array.from(b);
+}
