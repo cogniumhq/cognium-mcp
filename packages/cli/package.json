@@ -1,6 +1,6 @@
 {
   "name": "cognium",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "description": "The open-source checking engine behind Cognium Autonomous Loop, as one command: deterministic static analysis (SAST) with taint tracking, quality passes, SBOM and SARIF 2.1.0 output, plus the MCP server",
   "type": "module",
   "bin": {
@@ -71,10 +71,10 @@
     "provenance": true
   },
   "dependencies": {
-    "@cognium/mcp-server": "1.0.1",
+    "@cognium/mcp-server": "1.0.2",
     "@cognium/project-profile-detect": "1.1.2",
     "@modelcontextprotocol/client": "^2.4.0",
-    "circle-ir": "4.26.0",
+    "circle-ir": "4.26.1",
     "commander": "^15.1.0"
   },
   "peerDependencies": {
