@@ -11,7 +11,7 @@
  * side is the built binary in a child process.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { callServerTool } from '../src/mcp-client.js';
@@ -125,7 +125,9 @@ describe('one answer', () => {
     let subject: string;
     let jarPath: string;
     beforeAll(() => {
-      tmp = mkdtempSync(join(tmpdir(), 'cognium-depcalls-'));
+      // realpath: on macOS the temp dir is under /var, a symlink to /private/var,
+      // and the server reports the resolved path.
+      tmp = realpathSync(mkdtempSync(join(tmpdir(), 'cognium-depcalls-')));
       subject = join(tmp, 'subject');
       const files: Record<string, string> = {
         'src/main/java/app/Reader.java':
