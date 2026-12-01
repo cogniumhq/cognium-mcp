@@ -41,6 +41,7 @@ Optional, from the `circle-ir-ai` module (PolyForm-NC, `npm i -g circle-ir-ai`):
 - It is static analysis. It reads source code and does not run it, so it cannot see runtime configuration, deployed infrastructure, or flaws in business logic and authorization that leave no source-to-sink path.
 - `deps` matches against the OSV snapshot you give it; it does not fetch one unless you run `deps snapshot`.
 - C#/.NET is in preview.
+- `--file-timeout-ms` and `--cross-file-budget-ms` measure wall-clock time, so with either one set the results depend on host load and can differ between identical runs. For reproducible or CI-gated scans, leave `--file-timeout-ms` at its default of 0 and set `--cross-file-budget-ms 0`; with both off, output is deterministic.
 - Benchmark figures, each with its engine version and mode: [cogniumhq/sast-benchmarks](https://github.com/cogniumhq/sast-benchmarks).
 
 ## Migrating from cognium-dev and cognium-ai
