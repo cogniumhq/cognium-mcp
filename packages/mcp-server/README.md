@@ -1,6 +1,6 @@
 # @cognium/mcp-server
 
-MCP server for the [cognium-dev](https://github.com/cogniumhq/cognium-dev) checking engine: deterministic static-analysis (SAST) tools and reference resources for coding agents (Claude Code, Cursor, Claude Desktop). The engine is the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net); its core library is [circle-ir](https://www.npmjs.com/package/circle-ir).
+MCP server for [cognium](https://www.npmjs.com/package/cognium), the open-source checking engine: deterministic static-analysis (SAST) tools and reference resources for coding agents (Claude Code, Cursor, Claude Desktop). The engine is the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net); its core library is [circle-ir](https://www.npmjs.com/package/circle-ir).
 
 Ships every deterministic capability of circle-ir — polyglot taint analysis, cross-file taint paths, entry-point enumeration, CWE metadata, sanitizer lookups — as MCP tool calls that an LLM can chain without ever guessing at the SAST engine's internal state.
 
@@ -13,6 +13,8 @@ Ships every deterministic capability of circle-ir — polyglot taint analysis, c
 ```bash
 npm install -g @cognium/mcp-server
 ```
+
+The command is `cognium-mcp-server` (`mcp-server-cognium-dev` still works, so existing setups keep running). If you have the `cognium` CLI, `cognium mcp` starts the same server.
 
 Or run in place from a clone of this repository:
 
