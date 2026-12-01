@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-01 (unpublished)
+
+Tested against `circle-ir` **4.26.1**. No tool, input or schema changes. Released together with `cognium` 5.0.2, which depends on this exact server version and pins the same `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on circle-ir 4.26 (same minor as 1.0.1).
+
+### Fixed
+
+- **`circle-ir` pin 4.26.0 → 4.26.1** (exact). circle-ir 4.26.1 no longer reports a key part of a multi-part cache port as the cached value (`cache_poisoning`, cogniumhq/cognium-dev#1509).
+
 ## [1.0.1] - 2026-11-30 (unpublished)
 
 Tested against `circle-ir` **4.26.0**. No tool, input or schema changes. Released together with `cognium` 5.0.1, which depends on this exact server version and pins the same `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on circle-ir 4.26 (the release train: `npm run check:train`).
