@@ -10,6 +10,12 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.1.1] - 2026-12-01
+
+Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server` **1.1.1**
+(both exact). Ships the server release that names `cognium` in its package
+description and adds the `cognium-mcp-server` command; no CLI behavior changes.
+
 ## [5.1.0] - unreleased
 
 **One answer between the CLI and MCP** (one-CLI plan, spec A3 / OC7; techspec
