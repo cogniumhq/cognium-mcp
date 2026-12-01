@@ -6,6 +6,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The package description names `cognium`, the open-source checking engine, and says the server also runs as `cognium mcp`.
+- New command name `cognium-mcp-server`. `mcp-server-cognium-dev` stays as an alias, so existing setups keep working.
+
 ## [1.1.0] - unreleased
 
 Tested against `circle-ir` **4.26.1** (the pin 1.0.2 shipped). Released
