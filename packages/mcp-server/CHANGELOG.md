@@ -8,11 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.1.0] - unreleased
 
-Tested against `circle-ir` **4.25.0** (the pin 1.0.0 shipped). Released
+Tested against `circle-ir` **4.26.1** (the pin 1.0.2 shipped). Released
 together with `cognium` 5.1.0, which pins this exact version: the CLI's
 `deadcode`, `reach`, `depcalls`, `callers` and `callees` now print what these
-tools' handlers return (one-CLI spec A3). If cognium-mcp #76 (1.0.1 on
-circle-ir 4.26.0) lands first, 1.1.0 moves to that pin. **The tool list is
+tools' handlers return (one-CLI spec A3). **The tool list is
 unchanged** (no input or output schema changes).
 
 ### Changed
@@ -37,6 +36,22 @@ unchanged** (no input or output schema changes).
 - `GraphToolOptions.boundRegistrations` / `exportedPackages`: host options
   on the graph handlers for the CLI's Java flags `--bound-registrations` and
   `--exported-packages`. They are not tool inputs.
+
+## [1.0.2] - 2026-12-01 (unpublished)
+
+Tested against `circle-ir` **4.26.1**. No tool, input or schema changes. Released together with `cognium` 5.0.2, which depends on this exact server version and pins the same `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on circle-ir 4.26 (same minor as 1.0.1).
+
+### Fixed
+
+- **`circle-ir` pin 4.26.0 → 4.26.1** (exact). circle-ir 4.26.1 no longer reports a key part of a multi-part cache port as the cached value (`cache_poisoning`, cogniumhq/cognium-dev#1509).
+
+## [1.0.1] - 2026-11-30 (unpublished)
+
+Tested against `circle-ir` **4.26.0**. No tool, input or schema changes. Released together with `cognium` 5.0.1, which depends on this exact server version and pins the same `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on circle-ir 4.26 (the release train: `npm run check:train`).
+
+### Changed
+
+- **`circle-ir` pin 4.25.0 → 4.26.0** (exact). circle-ir 4.26.0 keeps raw values in the Python log value-shape check (cogniumhq/cognium-dev#1508).
 
 ## [1.0.0] - 2026-11-29
 

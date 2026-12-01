@@ -13,10 +13,8 @@ and the `cognium-ai` command line.
 ## [5.1.0] - unreleased
 
 **One answer between the CLI and MCP** (one-CLI plan, spec A3 / OC7; techspec
-#861 P0). Tested against `circle-ir` **4.25.0** and `@cognium/mcp-server`
-**1.1.0** (both exact). If cognium-mcp #76 (circle-ir 4.26.0, server 1.0.1,
-cognium 5.0.1) lands first, this entry moves to `circle-ir` 4.26.0 and server
-1.1.0 on that pin when the branch is brought up to date.
+#861 P0). Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server`
+**1.1.0** (both exact), the circle-ir pin 5.0.2 shipped.
 
 ### Changed
 
@@ -61,6 +59,22 @@ cognium 5.0.1) lands first, this entry moves to `circle-ir` 4.26.0 and server
   tool's answer (all but the engine's `timing` and the per-process
   `cacheHit`); `depcalls` reads a local jar fixture (no network). The
   no-egress gate covers the new paths.
+
+## [5.0.2] - 2026-12-01 (unpublished)
+
+Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server` **1.0.2** (both exact). No command or flag changes; scan results follow circle-ir 4.26.1.
+
+### Fixed
+
+- **`circle-ir` pin 4.26.0 → 4.26.1** (exact) and `@cognium/mcp-server` 1.0.1 → 1.0.2. circle-ir 4.26.1 no longer reports a key part of a multi-part cache port as the cached value (`cache_poisoning`, cogniumhq/cognium-dev#1509), and carries the other fixes listed in its changelog (JS/TS D1 write results and `log_injection`, Java `Html` classes, Java `var` initializer types, Java `ProcessBuilder` source attribution).
+
+## [5.0.1] - 2026-11-30 (unpublished)
+
+Tested against `circle-ir` **4.26.0** and `@cognium/mcp-server` **1.0.1** (both exact). No command or flag changes; Python `log_injection` results follow circle-ir 4.26.0.
+
+### Changed
+
+- **`circle-ir` pin 4.25.0 → 4.26.0** (exact) and `@cognium/mcp-server` 1.0.0 → 1.0.1. circle-ir 4.26.0 keeps raw values in the Python log value-shape check (cogniumhq/cognium-dev#1508).
 
 ## [5.0.0] - 2026-11-28 (unpublished)
 
