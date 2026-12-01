@@ -35,6 +35,8 @@ interface Spec {
 }
 
 const GRAPH_COMMON: readonly Opt[] = [LANGUAGE, fmt('text|json; deadcode and reach also sarif'), OUTPUT];
+/** deadcode / reach / depcalls -f json print the MCP tool's answer; this is its `limit`. */
+const LIMIT: Opt = { flags: '--limit <n>', key: 'limit', help: 'with -f json: most items per list, as the MCP tool\'s limit [default: all]' };
 
 export const BASE_SPECS: readonly Spec[] = [
   {
@@ -93,6 +95,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--verdicts <list>', key: 'verdicts', help: 'facts to list (live,may-be-live,dead) [default: dead,may-be-live]' },
       { flags: '--bound-registrations', key: 'bound-registrations', help: 'narrow a Class.forName site to the types its result is cast to' },
       { flags: '--exported-packages', key: 'exported-packages', help: 'Java: MANIFEST.MF Export-Package types are export entries' },
+      LIMIT,
       LOG_LEVEL,
     ],
   },
@@ -106,6 +109,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--root-kinds <kinds>', key: 'root-kinds', help: 'entry kinds that count as roots' },
       { flags: '--bound-registrations', key: 'bound-registrations', help: 'narrow a Class.forName site to the types its result is cast to' },
       { flags: '--exported-packages', key: 'exported-packages', help: 'Java: MANIFEST.MF Export-Package types are export entries' },
+      LIMIT,
       LOG_LEVEL,
     ],
   },
@@ -130,6 +134,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--artifact <g:a[:v]>', key: 'artifact', help: 'the Maven artifact' },
       { flags: '--jar <file>', key: 'jar', help: 'the resolved jar to read packages from' },
       { flags: '--maven-repo <dir>', key: 'maven-repo', help: 'local Maven repository [default: $MAVEN_REPO_LOCAL, else ~/.m2/repository]' },
+      LIMIT,
       LOG_LEVEL,
     ],
   },

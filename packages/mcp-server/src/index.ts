@@ -88,3 +88,25 @@ export { canonicalise, canonicalBytes, JcsError } from './jcs.js';
 
 export { ProjectCache, type ProjectScanOptions } from './cache.js';
 export { type ToolContext, type ToolResult } from './tools/types.js';
+
+/**
+ * The handlers behind the graph and navigation tools, for a host that
+ * answers on its own door with the tool's own code: the `cognium` CLI's
+ * `deadcode`, `reach`, `depcalls`, `callers` and `callees` print what these
+ * return, so the CLI and the MCP tool give one answer (one-CLI plan, A3).
+ */
+export {
+  makeFindDeadCodeHandler,
+  makeRemovalReachHandler,
+  DEFAULT_GRAPH_FACT_LIMIT,
+  MAX_GRAPH_FACT_LIMIT,
+  type GraphToolOptions,
+  type LanguageInput,
+} from './tools/graph-facts.js';
+export {
+  makeDependencyCallsHandler,
+  DEFAULT_DEPENDENCY_CALLS_LIMIT,
+  MAX_DEPENDENCY_CALLS_LIMIT,
+  type DependencyCallsArgs,
+} from './tools/dependency-calls.js';
+export { makeFindCallersHandler, makeFindCalleesHandler, MAX_NAVIGATION_ANSWERS, type NavigationArgs } from './tools/navigation.js';

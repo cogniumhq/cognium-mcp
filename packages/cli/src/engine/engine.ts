@@ -68,14 +68,13 @@ import {
   parseDeadCodeOptions,
   parseDepCallsOptions,
   computeDepCalls,
-  deadCodeJsonValue,
-  reachJsonValue,
   depCallsText,
   parseEntriesOptions,
   parseReachOptions,
   reachSarif,
   reachText,
 } from './graph-facts.js';
+import { deadCodeToolJson, depCallsToolJson, graphJsonLimit, reachToolJson } from './graph-one-answer.js';
 
 // =============================================================================
 // Configuration Types
@@ -2659,26 +2658,40 @@ export async function runCommand(command: string | undefined, args: string[], op
       let payload: string | undefined;
       let json: unknown;
       let outputFile: string | undefined;
+      // deadcode / reach / depcalls -f json: the MCP tool's answer, byte for
+      // byte (5.1, one-CLI A3); text and SARIF stay on these formatters.
       if (command === 'deadcode') {
         const opts = parseDeadCodeOptions(options);
         outputFile = opts.output;
-        await initWasm(null);
-        const report = await computeDeadCode(target, opts);
-        if (opts.format === 'json') json = deadCodeJsonValue(report);
-        else payload = opts.format === 'sarif' ? deadCodeSarif(report) : deadCodeText(report);
+        const limit = graphJsonLimit(options, opts.format);
+        if (opts.format === 'json') {
+          payload = await deadCodeToolJson(target, opts, limit);
+        } else {
+          await initWasm(null);
+          const report = await computeDeadCode(target, opts);
+          payload = opts.format === 'sarif' ? deadCodeSarif(report) : deadCodeText(report);
+        }
       } else if (command === 'reach') {
         const opts = parseReachOptions(options);
         outputFile = opts.output;
-        await initWasm(null);
-        const report = await computeReach(target, opts);
-        if (opts.format === 'json') json = reachJsonValue(report);
-        else payload = opts.format === 'sarif' ? reachSarif(report) : reachText(report);
+        const limit = graphJsonLimit(options, opts.format);
+        if (opts.format === 'json') {
+          payload = await reachToolJson(target, opts, limit);
+        } else {
+          await initWasm(null);
+          const report = await computeReach(target, opts);
+          payload = opts.format === 'sarif' ? reachSarif(report) : reachText(report);
+        }
       } else if (command === 'depcalls') {
         const opts = parseDepCallsOptions(options);
         outputFile = opts.output;
-        await initWasm(null);
-        const report = await computeDepCalls(target, opts);
-        if (opts.format === 'json') json = report; else payload = depCallsText(report);
+        const limit = graphJsonLimit(options, opts.format);
+        if (opts.format === 'json') {
+          payload = await depCallsToolJson(target, opts, limit);
+        } else {
+          await initWasm(null);
+          payload = depCallsText(await computeDepCalls(target, opts));
+        }
       } else {
         const opts = parseEntriesOptions(options);
         outputFile = opts.output;

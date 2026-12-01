@@ -6,6 +6,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - unreleased
+
+Tested against `circle-ir` **4.26.1** (the pin 1.0.2 shipped). Released
+together with `cognium` 5.1.0, which pins this exact version: the CLI's
+`deadcode`, `reach`, `depcalls`, `callers` and `callees` now print what these
+tools' handlers return (one-CLI spec A3). **The tool list is
+unchanged** (no input or output schema changes).
+
+### Changed
+
+- **`find_dead_code` and `removal_reach` read Java registering files** —
+  `web.xml` / `web-fragment.xml`, `plugin.xml` / `fragment.xml`,
+  `META-INF/MANIFEST.MF` and `OSGI-INF/**/*.xml` (circle-ir's
+  `registrationFileKind`) — as the `cognium` CLI (and `cognium-dev` before it)
+  always has. A class such a file registers (a servlet, a bundle activator,
+  an extension, a DS component) is now an entry, so what it reaches is no
+  longer reported `dead`. Same walk rules as `META-INF/services`; a
+  registering file over 32 MiB is not read. Java trees without such files
+  answer as before.
+
+### Added
+
+- The library exports the handlers behind the graph and navigation tools
+  (`makeFindDeadCodeHandler`, `makeRemovalReachHandler`,
+  `makeDependencyCallsHandler`, `makeFindCallersHandler`,
+  `makeFindCalleesHandler`) and their limits, so a host can answer on its own
+  door with the tool's own code.
+- `GraphToolOptions.boundRegistrations` / `exportedPackages`: host options
+  on the graph handlers for the CLI's Java flags `--bound-registrations` and
+  `--exported-packages`. They are not tool inputs.
+
 ## [1.0.2] - 2026-12-01 (unpublished)
 
 Tested against `circle-ir` **4.26.1**. No tool, input or schema changes. Released together with `cognium` 5.0.2, which depends on this exact server version and pins the same `circle-ir`. The optional module to pair it with is a `circle-ir-ai` built on circle-ir 4.26 (same minor as 1.0.1).

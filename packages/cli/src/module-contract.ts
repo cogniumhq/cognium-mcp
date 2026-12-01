@@ -14,7 +14,7 @@
  * stderr, and each AI command name then prints one refusal line naming the
  * install. The CLI's base commands run either way.
  *
- * Contract version: 1 (cognium 5.0.0).
+ * Contract version: 1.1 (cognium 5.1.0; additive over 1: `CommandAnalysis.stats`).
  */
 
 /** The licence state, identical to the server's `LicenceState`. */
@@ -52,6 +52,13 @@ export interface CommandAnalysis {
   readonly circleIrVersion: string;
   /** Analyse (or reuse) the project under `root`. The value is circle-ir's `ProjectAnalysis`. */
   project(root: string, opts?: { readonly language?: string; readonly excludeTests?: boolean }): Promise<unknown>;
+  /**
+   * Since 5.1 (contract 1.1): how many analyses this run computed, and how
+   * many `project()` calls reused one. A module reads it to check, or to
+   * report, that a command took the base's analysis instead of parsing again.
+   * Optional so a module typed against contract 1 still matches.
+   */
+  stats?(): { readonly computed: number; readonly reused: number };
 }
 
 export interface CommandContext {
