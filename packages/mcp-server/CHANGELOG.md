@@ -8,15 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- **`scan` `disabledPasses` is pass identifiers** (#73). The input schema
-  described the values as circle-ir rule_ids. The engine disables an analysis
-  pass by its pass name, and a finding's `rule_id` can be a different string
-  (`missing-x-frame-options` is emitted by `security-headers`). Passing the
-  rule_id returned a successful scan that still contained the finding.
-  `disabledPasses` now asks for the pass identifier, which is the `pass`
-  field of a finding, and a finding rule_id or any other value this engine
-  does not disable is a validation error. When the scan emitted that
-  rule_id, the error names the pass. Each finding includes `pass`.
+- **`scan` `disabledPasses` no longer ignores a finding rule_id** (#73). The
+  engine disables an analysis pass by its pass name. A finding's `rule_id`
+  can be a different string (`missing-x-frame-options` is emitted by
+  `security-headers`), and passing that rule_id used to return a successful
+  scan that still contained the finding. A finding rule_id, or any other
+  value this engine does not disable, is now a validation error. When the
+  scan emitted that rule_id, the error names the pass (`security-headers`).
+  Otherwise it says to read the finding's `pass` field. Each finding
+  includes `pass`. The published `disabledPasses` description is unchanged:
+  `verify-install --same-tools-as` treats any `inputSchema` difference as a
+  major, and this is not one.
 
   **Consumer Impact.** A `disabledPasses` entry that is a finding `rule_id`,
   or any other string the installed circle-ir does not disable, now returns

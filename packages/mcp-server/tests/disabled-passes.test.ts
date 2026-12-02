@@ -90,11 +90,9 @@ describe('scan disabledPasses', () => {
     ctx.cache.clear();
   });
 
-  it('advertises pass identifiers on the scan tool', async () => {
-    expect(scanInputShape.disabledPasses.description).toContain('pass identifier');
-    expect(scanInputShape.disabledPasses.description).toContain('pass field');
-    expect(scanInputShape.disabledPasses.description).toContain('security-headers');
-    expect(scanInputShape.disabledPasses.description).not.toContain('rule_ids to disable');
+  it('keeps the published disabledPasses description', async () => {
+    const published = 'circle-ir rule_ids to disable, e.g. ["naming-convention", "todo-in-prod"].';
+    expect(scanInputShape.disabledPasses.description).toBe(published);
 
     const server = buildServer({ allowedRoots: [root] });
     const [clientSide, serverSide] = InMemoryTransport.createLinkedPair();
@@ -107,10 +105,7 @@ describe('scan disabledPasses', () => {
       const schema = scanTool?.inputSchema as {
         properties?: { disabledPasses?: { description?: string } };
       };
-      const description = schema.properties?.disabledPasses?.description ?? '';
-      expect(description).toContain('pass field');
-      expect(description).toContain('security-headers');
-      expect(description).not.toContain('rule_ids to disable');
+      expect(schema.properties?.disabledPasses?.description).toBe(published);
     } finally {
       await client.close();
     }

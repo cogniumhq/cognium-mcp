@@ -48,13 +48,7 @@ export const scanInputShape = {
     .describe('Filter findings to these ISO-25010 categories.'),
   disabledPasses: z.array(z.string())
     .optional()
-    .describe(
-      'circle-ir pass identifiers to disable. Obtain the identifier from the pass field of a finding ' +
-      'returned by scan: that field is the analysis pass that emitted the finding. ' +
-      'A finding with rule_id "missing-x-frame-options" carries pass "security-headers". ' +
-      'A finding rule_id, and any other value this engine does not disable, is a validation error. ' +
-      'Examples: ["naming-convention", "todo-in-prod", "security-headers"].',
-    ),
+    .describe('circle-ir rule_ids to disable, e.g. ["naming-convention", "todo-in-prod"].'),
   forceRefresh: z.boolean()
     .optional()
     .describe('Skip the cache and re-analyze from disk.'),
