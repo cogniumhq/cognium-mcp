@@ -6,6 +6,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`describe_source` accepts `db_result`, `env`, and `file`** (#72). Those
+  names were already the examples in the published `source_type` description,
+  and they are aliases of the catalog categories `db_input`, `env_input`, and
+  `file_input`. The catalog names still return the same patterns. A call with
+  an alias reports the catalog name in `source_type`. The description text is
+  unchanged: `verify-install --same-tools-as` treats any `inputSchema`
+  difference as a major, and this is not one.
+
 ## [1.1.1] - 2026-12-01
 
 Tested against `circle-ir` **4.26.1** (unchanged pin). No tool, input or output
