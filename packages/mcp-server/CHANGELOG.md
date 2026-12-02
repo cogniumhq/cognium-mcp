@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The Claude Desktop quick-start sets `COGNIUM_MCP_ALLOWED_ROOTS` and tells you to replace the example directory with your project directory (#71). The Claude Code and Cursor sections state that those clients supply MCP roots, and how to set the variable when they do not. No tool, input, or output schema changes. A client that sends no roots is still refused.
+
 ## [1.1.1] - 2026-12-01
 
 Tested against `circle-ir` **4.26.1** (unchanged pin). No tool, input or output
