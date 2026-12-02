@@ -104,8 +104,7 @@ app.listen(3000);
       ['env_input', 'env', 8],
       ['file_input', 'file', 34],
     ] as const;
-    for (const [canonical, alias] of pairs) {
-      expect(advertised).toContain(canonical);
+    for (const [, alias] of pairs) {
       expect(advertised).toContain(alias);
     }
 

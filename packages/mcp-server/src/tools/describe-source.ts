@@ -33,10 +33,7 @@ function resolveSourceType(sourceType: string): string {
 
 export const describeSourceInputShape = {
   source_type: z.string()
-    .describe(
-      'Source category, e.g. "http_param", "http_header", "http_body", "http_cookie", "db_input", "env_input", "file_input". ' +
-      'Also accepted: "db_result" (same as "db_input"), "env" (same as "env_input"), "file" (same as "file_input").',
-    ),
+    .describe('Source category, e.g. "http_param", "http_header", "http_body", "http_cookie", "db_result", "env", "file".'),
   language: z.enum(['java', 'javascript', 'typescript', 'python', 'go', 'rust', 'bash', 'html'])
     .optional()
     .describe('Restrict patterns to this language.'),
