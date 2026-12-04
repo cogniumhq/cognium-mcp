@@ -180,7 +180,11 @@ SCAN OPTIONS:
   --file-timeout-ms <n>      Skip a file whose analysis takes longer than n ms and report it
                                as an error [default: 0 = no limit]. A step that cannot be
                                interrupted is stopped after 2n ms (at least n + 1000): the
-                               scan ends with the file named on stderr (exit status 143)
+                               scan ends with the file named on stderr (exit status 143).
+                               --file-timeout-ms and --cross-file-budget-ms are wall-clock,
+                               so a scan with either one set can change between identical
+                               runs when the host is busy. Reproducible or CI-gated scans
+                               should leave both at 0.
   --severity <level>         Filter by severity:
                                - Single level: minimum severity (e.g., "high" shows high+critical)
                                - Multiple levels: exact match (e.g., "critical,high" shows only those)
@@ -211,6 +215,10 @@ SCAN OPTIONS:
                                On exceed: partial taint paths kept, remaining
                                cross-file phases skipped, cross_file_budget_exceeded
                                surfaced in output (text warning / JSON / SARIF field).
+                               --file-timeout-ms and --cross-file-budget-ms are wall-clock,
+                               so a scan with either one set can change between identical
+                               runs when the host is busy. Reproducible or CI-gated scans
+                               should leave both at 0.
   --max-project-source-chars <n>
                              Cap the per-file phase by total source characters
                                [default: scaled to this process's V8 heap limit

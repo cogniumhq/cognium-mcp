@@ -10,6 +10,10 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Changed
+
+- `--file-timeout-ms` and `--cross-file-budget-ms` are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.
+
 ## [5.1.1] - 2026-12-01
 
 Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server` **1.1.1**
