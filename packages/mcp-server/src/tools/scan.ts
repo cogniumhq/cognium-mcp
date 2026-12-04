@@ -30,6 +30,7 @@ import { existsSync, statSync } from 'fs';
 import type { ToolContext, ToolResult } from './types.js';
 import { textResult, errorResult, READ_ONLY_ANNOTATIONS } from './types.js';
 import { scanOutputShape } from './output-shapes.js';
+import { disabledPassesError, unknownDisabledPasses } from './disabled-passes.js';
 import {
   truncateArray, truncateString, MAX_FINDINGS, MAX_TAINT_PATHS, MAX_STRING_LEN,
 } from '../util/serialize.js';
@@ -72,6 +73,7 @@ function compactFinding(f: SastFinding): Record<string, unknown> {
   return {
     id: f.id,
     rule_id: f.rule_id,
+    pass: f.pass,
     category: f.category,
     severity: f.severity,
     level: f.level,
@@ -151,11 +153,23 @@ export function makeScanHandler(ctx: ToolContext) {
       ctx.cache.invalidate(projectRoot);
     }
 
-    const scanOpts = {
+    const baseOpts = {
       ...(args.language ? { language: args.language } : {}),
-      ...(args.disabledPasses ? { disabledPasses: args.disabledPasses } : {}),
       ...(args.crossFileBudgetMs !== undefined ? { crossFileBudgetMs: args.crossFileBudgetMs } : {}),
     };
+
+    // Reject before the engine sees the list. circle-ir ignores a string it
+    // does not disable, which makes a finding rule_id look like it worked.
+    const unknown = args.disabledPasses?.length ? unknownDisabledPasses(args.disabledPasses) : [];
+    if (unknown.length > 0) {
+      const { analysis } = await ctx.cache.getOrCompute(projectRoot, baseOpts);
+      const emitted = analysis.files.flatMap((fa) => fa.analysis.findings ?? []);
+      return errorResult(disabledPassesError(unknown, emitted));
+    }
+
+    const scanOpts = args.disabledPasses && args.disabledPasses.length > 0
+      ? { ...baseOpts, disabledPasses: args.disabledPasses }
+      : baseOpts;
 
     const { analysis, cacheHit, analysisMs, fileCount } = await ctx.cache.getOrCompute(projectRoot, scanOpts);
 
