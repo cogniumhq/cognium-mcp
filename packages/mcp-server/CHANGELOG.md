@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `isError` instead of a scan result. Pass the finding's `pass` (for
   `missing-x-frame-options`, `security-headers`). Pass identifiers behave as
   before. A successful scan's findings gain `pass`.
+- The Claude Desktop quick-start sets `COGNIUM_MCP_ALLOWED_ROOTS` and tells you to replace the example directory with your project directory (#71). The Claude Code and Cursor sections state that those clients supply MCP roots, and how to set the variable when they do not. No tool, input, or output schema changes. A client that sends no roots is still refused.
 
 ## [1.1.1] - 2026-12-01
 

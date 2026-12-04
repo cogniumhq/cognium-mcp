@@ -26,7 +26,11 @@ node packages/mcp-server/dist/bin.js
 
 ## Client configuration
 
+A tool reads a path only when it lies inside an allowed root. On stdio that root is the client's MCP roots when the client sends them, and `COGNIUM_MCP_ALLOWED_ROOTS` when it does not. When both are present, the client's roots only narrow the variable. With neither, the server still connects and the first `scan` fails with `path is not allowed: no allowed roots`. That refusal is the secure default. The directory the process was started in is never a root. Where a snippet below shows an example directory, replace it with your project directory.
+
 ### Claude Desktop
+
+Claude Desktop does not send MCP roots, so `COGNIUM_MCP_ALLOWED_ROOTS` is required. The server it starts has no allowed root until this entry names one.
 
 Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
 
@@ -35,19 +39,36 @@ Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS)
   "mcpServers": {
     "cognium": {
       "command": "npx",
-      "args": ["-y", "@cognium/mcp-server"]
+      "args": ["-y", "@cognium/mcp-server"],
+      "env": {
+        "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project"
+      }
     }
   }
 }
 ```
 
+Replace `/absolute/path/to/your/project` with your project directory. On Windows, write a Windows path and escape each backslash (`C:\\absolute\\path\\to\\your\\project`). Several directories are separated by `:` on macOS and Linux and by `;` on Windows.
+
 ### Claude Code
+
+Claude Code supplies MCP roots in a local session. It answers `roots/list` with the session's launch directory and every directory added with `--add-dir`, `/add-dir`, or `additionalDirectories`. A path inside those roots scans with no `env` entry:
 
 ```bash
 claude mcp add cognium -- npx -y @cognium/mcp-server
 ```
 
+When that session sends no MCP roots, or declares the capability and does not answer `roots/list`, the scan fails with no allowed roots until the variable names the project directory. Replace the example directory with yours:
+
+```bash
+claude mcp add cognium --env COGNIUM_MCP_ALLOWED_ROOTS=/absolute/path/to/your/project -- npx -y @cognium/mcp-server
+```
+
+Roots the client does send only narrow `COGNIUM_MCP_ALLOWED_ROOTS`. The directory you scan has to lie inside the variable.
+
 ### Cursor
+
+Cursor supplies MCP roots: the workspace folders it returns from `roots/list`. A path inside the open workspace scans with no `env` entry.
 
 Add to `~/.cursor/mcp.json`:
 
@@ -62,7 +83,9 @@ Add to `~/.cursor/mcp.json`:
 }
 ```
 
-The same stdio config is bundled in the [cognium-dev plugin](../../plugins/cognium-dev) for Cursor (`mcp.json`) and Claude Code (`.mcp.json`). That plugin also ships skills, rules, commands, and a SAST reviewer agent.
+When Cursor sends no MCP roots, or declares them and does not answer `roots/list`, add the `env` entry from the Claude Desktop example and replace the example directory with your project directory. Roots the client does send only narrow that directory.
+
+The [cognium-dev plugin](../../plugins/cognium-dev) starts this same command for Cursor (`mcp.json`) and Claude Code (`.mcp.json`) and relies on the MCP roots those hosts supply, so those files set no `COGNIUM_MCP_ALLOWED_ROOTS`. When a host supplies none, add the `env` entry there and replace the example directory with your project directory. The plugin also ships skills, rules, commands, and a SAST reviewer agent.
 
 ## Tools
 
@@ -357,13 +380,15 @@ The opt-out is explicit: `allowedRoots: '*'` or `COGNIUM_MCP_ALLOWED_ROOTS=*`
 on stderr which applies.
 
 A client that sends no MCP roots — or declares the capability and does not
-answer `roots/list` — needs `COGNIUM_MCP_ALLOWED_ROOTS` in its `env`:
+answer `roots/list` — needs `COGNIUM_MCP_ALLOWED_ROOTS` in its `env`. The
+[Claude Desktop](#claude-desktop) quick-start is that configuration. Replace
+the example directory with your project directory:
 
 ```json
 "cognium": {
   "command": "npx",
   "args": ["-y", "@cognium/mcp-server"],
-  "env": { "COGNIUM_MCP_ALLOWED_ROOTS": "/Users/me/src" }
+  "env": { "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project" }
 }
 ```
 

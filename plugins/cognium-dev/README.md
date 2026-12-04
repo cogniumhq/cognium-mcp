@@ -102,6 +102,16 @@ Both files are:
 }
 ```
 
+Cursor supplies MCP roots: the workspace folders from `roots/list`. Claude Code supplies MCP roots in a local session: the launch directory, plus every directory added with `--add-dir`, `/add-dir`, or `additionalDirectories`. Those roots are the directories a tool may read, so neither file sets `COGNIUM_MCP_ALLOWED_ROOTS`.
+
+When the host sends no MCP roots, or declares them and does not answer `roots/list`, the first `scan` fails with `path is not allowed: no allowed roots`. That refusal is the secure default. Add the project directory to the server entry you run, and replace the example directory with yours:
+
+```json
+"env": { "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project" }
+```
+
+On Windows, write a Windows path and escape each backslash (`C:\\absolute\\path\\to\\your\\project`). Several directories are separated by `:` on macOS and Linux and by `;` on Windows. Roots the client does send only narrow this list.
+
 `scan.path` and `project_root` arguments are **absolute** filesystem paths.
 
 ## Install
