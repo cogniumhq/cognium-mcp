@@ -522,4 +522,10 @@ empty directory and checks what it serves.
 
 ## License
 
-MIT
+MIT, for this package. The optional peer `circle-ir-ai` is outside the
+open-source part: it is a separate package with its own licence, which is not
+MIT (PolyForm Noncommercial 1.0.0 as of `circle-ir-ai` 4.32.0; check its npm
+page). npm never installs it with this package. When it is installed next to
+the server, the server loads its tools from `circle-ir-ai/mcp` by default and
+lists the module under `capabilities.experimental["cognium/modules"]`. Set
+`COGNIUM_MCP_MODULES=none` to run only this package's MIT tools.
