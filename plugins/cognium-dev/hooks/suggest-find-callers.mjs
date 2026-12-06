@@ -4,16 +4,10 @@
  * suggest `find_callers` for that method — **once per method name per
  * session**.
  *
- * Why it exists, measured. A paired bench (`engine-resolve` Phases 6–7) found
- * the navigation tools reached for in **1 of 12** runs where they were
- * available and the question was exactly theirs. Two levers were then tested
- * against each other on the same questions: changing the tool descriptions
- * moved selection **0 of 5** runs, and this hook moved it **6 of 6** (Fisher
- * exact two-tailed p = 0.0022). The reading of why, from the same data: the
- * tools are in the session's tool list but their schemas and descriptions are
- * fetched through a tool search, so a description cannot influence a choice
- * the agent never knows in detail — and every tool call in the trial was
- * preceded by such a search. Naming the tool is what prompts it.
+ * Why it exists. The tools are in the session's tool list, but their schemas
+ * and descriptions are fetched through a tool search, so a description cannot
+ * prompt a choice the agent has not looked up. Naming the tool, with the
+ * symbol filled in, is what prompts it.
  *
  * Why once per method name, and not once per session. A session that reads
  * twenty files asks about more than one symbol, and the suggestion is only
