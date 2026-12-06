@@ -22,8 +22,7 @@ description and adds the `cognium-mcp-server` command; no CLI behavior changes.
 
 ## [5.1.0] - unreleased
 
-**One answer between the CLI and MCP** (one-CLI plan, spec A3 / OC7; techspec
-#861 P0). Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server`
+**One answer between the CLI and MCP.** Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server`
 **1.1.0** (both exact), the circle-ir pin 5.0.2 shipped.
 
 ### Changed

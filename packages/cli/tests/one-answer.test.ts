@@ -3,7 +3,7 @@
  * pin. `deps` calls the tool's handler, so it is equal by construction; `scan`
  * is compared on the finding set (file, line, rule), the part both shapes
  * carry. Since 5.1, `deadcode`, `reach` and `depcalls -f json` print the
- * tool's JSON text byte for byte (one-CLI A3), and `callers` / `callees` give
+ * tool's JSON text byte for byte, and `callers` / `callees` give
  * the `find_callers` / `find_callees` answer (all but the engine's `timing`).
  *
  * The MCP side goes over a real MCP transport (`callServerTool`: an in-memory

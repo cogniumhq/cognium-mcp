@@ -2659,7 +2659,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       let json: unknown;
       let outputFile: string | undefined;
       // deadcode / reach / depcalls -f json: the MCP tool's answer, byte for
-      // byte (5.1, one-CLI A3); text and SARIF stay on these formatters.
+      // byte (5.1); text and SARIF stay on these formatters.
       if (command === 'deadcode') {
         const opts = parseDeadCodeOptions(options);
         outputFile = opts.output;

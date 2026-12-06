@@ -42,7 +42,7 @@ schema changes.
 Tested against `circle-ir` **4.26.1** (the pin 1.0.2 shipped). Released
 together with `cognium` 5.1.0, which pins this exact version: the CLI's
 `deadcode`, `reach`, `depcalls`, `callers` and `callees` now print what these
-tools' handlers return (one-CLI spec A3). **The tool list is
+tools' handlers return. **The tool list is
 unchanged** (no input or output schema changes).
 
 ### Changed
