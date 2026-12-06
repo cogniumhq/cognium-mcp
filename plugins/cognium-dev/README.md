@@ -65,14 +65,10 @@ the answer.
   option, which appears as a row in `/config`. Outside the plugin, set
   `COGNIUM_SUGGEST_FIND_CALLERS=off`.
 
-**Why it exists.** A paired bench found the navigation tools reached for in
-**1 of 12** runs where they were available and the question was exactly theirs.
-Rewording the tool descriptions moved that **0 of 5** runs; this suggestion
-moved it **6 of 6**. The reading of why: the tools are listed in the session,
-but their descriptions are fetched on demand, so wording cannot influence a
-choice the agent has not looked up — naming the tool is what prompts it. The
-numbers are from a bench, on one repository and one prompt, with six runs a
-cell.
+**Why it exists.** The navigation tools are listed in the session, but their
+descriptions are fetched on demand, so an agent reading Java code may not think
+of `find_callers` at the moment the question comes up. The suggestion names
+the tool, with the symbol filled in, at that moment.
 
 ## Requirements
 

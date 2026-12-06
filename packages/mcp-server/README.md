@@ -281,9 +281,14 @@ each site's callee resolved by the Eclipse JDT compiler, with a pinned
 a baseline. Every figure carries its denominator, and the baseline is on the
 same line so the comparison is visible rather than asserted.
 
+**Measured on `@cognium/mcp-server` 0.5.0 with `circle-ir` 4.10.0** (see the
+[0.5.0 changelog entry](./CHANGELOG.md#050---2026-10-02)). Navigation answers
+have changed since: from 0.7.0 (`circle-ir` 4.16.1) they are given per overload
+and through dispatch. The figures below are the 0.5.0 measurement.
+
 | | this server | ripgrep baseline |
 | --- | --- | --- |
-| `exact` precision | **100 %** — 142 of 142 answers that landed on a resolved site | — (it claims no `exact`) |
+| `exact` precision | **100 %** — 142 of 142 answers that landed on a resolved site (0.5.0) | — (it claims no `exact`) |
 | recall, all sampled sites | 34.1 % | 92.3 % |
 | recall, targets declared in the repository | 79.6 % | — |
 | precision of a plain name match | — | 60.6 % |
@@ -304,9 +309,9 @@ this sample. Treat an `inferred` hit as a lead to check by opening the site,
 never as a caller. That is why it is a separate tier rather than a weaker
 `exact`: the label is the warning, and the tool will not promote it.
 
-What `exact` is worth is the other half of the same point: of the 142 `exact`
-answers that landed on a site the compiler had resolved, **142 named the
-compiler's callee and none contradicted it.**
+What `exact` is worth is the other half of the same point: on 0.5.0, of the
+142 `exact` answers that landed on a site the compiler had resolved, **142
+named the compiler's callee and none contradicted it.**
 
 ## Using it as a library
 
