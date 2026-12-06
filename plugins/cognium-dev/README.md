@@ -22,7 +22,7 @@ That URL 404s until the plugin is merged to `main`.
 
 | Component | Name | Role |
 | --------- | ---- | ---- |
-| MCP | `cognium` | Stdio server: `npx -y @cognium/mcp-server` (no API keys) |
+| MCP | `cognium` | Stdio server: `npx -y @cognium/mcp-server@<version>`, one pinned release (no API keys) |
 | Skills | `cognium-workspace-scan`, `cognium-taint-triage` | Scan + report; triage taint paths and propose a sanitizer-backed fix |
 | Rules | `prefer-cognium-sast`, `defensive-remediation` | Prefer engine tools over guessed vulns; verify sanitizers before patching (Cursor) |
 | Commands | `/cognium-scan`, `/cognium-attack-surface` | Scan the project; summarize entry points, reachable sinks, and taint paths |
@@ -92,11 +92,16 @@ Both files are:
   "mcpServers": {
     "cognium": {
       "command": "npx",
-      "args": ["-y", "@cognium/mcp-server"]
+      "args": ["-y", "@cognium/mcp-server@<version>"]
     }
   }
 }
 ```
+
+`<version>` is one exact server release, the same in both files
+(`npm run check:plugin-pin`). A new server reaches plugin users only when a
+pull request moves the pin, after that release is on npm; an unpinned
+`npx -y @cognium/mcp-server` would run whatever `latest` is at every start.
 
 Cursor supplies MCP roots: the workspace folders from `roots/list`. Claude Code supplies MCP roots in a local session: the launch directory, plus every directory added with `--add-dir`, `/add-dir`, or `additionalDirectories`. Those roots are the directories a tool may read, so neither file sets `COGNIUM_MCP_ALLOWED_ROOTS`.
 

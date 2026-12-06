@@ -51,6 +51,14 @@ node scripts/verify-install.mjs @cognium/mcp-server@<version> --same-tools-as @c
 The registry can take a minute to show a new version; a 404 right after
 publishing is not a failed publish.
 
+Then move the plugin to the new release in a pull request: set
+`@cognium/mcp-server@<version>` in `plugins/cognium-dev/.mcp.json` and
+`plugins/cognium-dev/mcp.json`, bump the plugin version in both
+`plugin.json` files and `.cursor-plugin/marketplace.json`, and add a plugin
+changelog entry. `npm run check:plugin-pin` fails if the two configs disagree
+or name a version this tree has not released. Plugin users stay on the
+previous release until that pull request merges.
+
 # Releasing `cognium` (the one CLI, `packages/cli`)
 
 `cognium` is published from this repository by GitHub Actions with npm

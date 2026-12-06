@@ -147,6 +147,8 @@ jobs:
           node-version: '22'
       # Reads the manifest, the lockfile and the changelog; needs no install.
       - run: npm run check:pins
+      # The plugin launches one exact server release, the same in every config.
+      - run: npm run check:plugin-pin
 
   release-train:
     name: release train — a module on the pinned circle-ir minor
