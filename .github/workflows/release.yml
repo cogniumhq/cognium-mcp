@@ -1,0 +1,154 @@
+name: Release
+
+# Publishes @cognium/mcp-server to npm from its release tag, with npm
+# provenance. Tag format is `mcp-server-v<version>`
+# (scripts/release-tag.mjs maps it to the workspace and checks the version).
+#
+# Two jobs, so the job that can publish never runs dependency code:
+#
+#   verify   runs `npm run release:check` (the publish gate `prepublishOnly`
+#            runs) on the tagged commit and packs it. It has read-only
+#            permissions and cannot mint an OIDC token, so an install script
+#            in the dependency tree cannot publish anything.
+#   publish  waits for a reviewer to approve the `release` environment, then
+#            publishes the exact tarball `verify` packed, through npm trusted
+#            publishing (OIDC). No npm token is stored in this repository.
+
+on:
+  push:
+    tags:
+      - 'mcp-server-v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: verify — publish gate, pack
+    # GitHub-hosted: npm provenance is only issued for hosted runners.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      dir: ${{ steps.tag.outputs.dir }}
+      name: ${{ steps.tag.outputs.name }}
+      version: ${{ steps.tag.outputs.version }}
+      dist-tag: ${{ steps.tag.outputs.dist-tag }}
+      requires: ${{ steps.tag.outputs.requires }}
+      tarball: ${{ steps.pack.outputs.tarball }}
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No dependency cache here: a release build installs from the lockfile
+      # alone rather than restoring a cache another workflow wrote.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+
+      - name: Resolve the tag and check it matches package.json
+        id: tag
+        run: node scripts/release-tag.mjs "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a version that is already on npm
+        env:
+          NAME: ${{ steps.tag.outputs.name }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          if [ -n "$(npm view "$NAME@$VERSION" version 2>/dev/null)" ]; then
+            echo "::error::$NAME@$VERSION is already on npm; bump the version and tag again"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Production dependency audit (fail on high/critical)
+        run: npm audit --omit=dev --audit-level=high
+
+      # Lint, script tests, build, typecheck, the suite with coverage
+      # thresholds, and every publish gate: the circle-ir pin, the release
+      # train, and the packed build's tools/list against the release on npm.
+      - name: Publish gate
+        run: npm run release:check
+
+      # --ignore-scripts: `prepublishOnly` already ran above as release:check.
+      - name: Pack
+        id: pack
+        env:
+          DIR: ${{ steps.tag.outputs.dir }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/package"
+          mkdir -p "$out"
+          # npm records gitHead only when publishing a directory, not a
+          # tarball, so write the tagged commit into the packed manifest.
+          npm pkg set "gitHead=$GITHUB_SHA" --workspace "$DIR"
+          npm pack --workspace "$DIR" --pack-destination "$out" --ignore-scripts >/dev/null
+          tarball="$(cd "$out" && ls -- *.tgz)"
+          echo "tarball=$tarball" >> "$GITHUB_OUTPUT"
+          (cd "$out" && sha512sum -- "$tarball")
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/${{ steps.pack.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: publish to npm
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The `release` environment requires a reviewer's approval, and npm's
+    # trusted publisher for the package names this workflow and environment.
+    environment:
+      name: release
+      url: https://www.npmjs.com/package/${{ needs.verify.outputs.name }}/v/${{ needs.verify.outputs.version }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      DIST_TAG: ${{ needs.verify.outputs.dist-tag }}
+      REQUIRES: ${{ needs.verify.outputs.requires }}
+      TARBALL: ${{ needs.verify.outputs.tarball }}
+
+    steps:
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - name: Install an npm that supports trusted publishing
+        run: npm install --global npm@11.21.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+
+      - name: Wait for first-party dependencies on npm
+        if: needs.verify.outputs.requires != ''
+        run: |
+          for spec in $REQUIRES; do
+            for attempt in $(seq 1 30); do
+              if [ -n "$(npm view "$spec" version 2>/dev/null)" ]; then
+                echo "$spec is on npm"
+                continue 2
+              fi
+              echo "waiting for $spec ($attempt/30)"
+              sleep 20
+            done
+            echo "::error::$spec is not on npm. Publish it first, then re-run this job."
+            exit 1
+          done
+
+      - name: Publish with provenance
+        working-directory: ${{ runner.temp }}/package
+        run: npm publish "./$TARBALL" --provenance --access public --tag "$DIST_TAG"

@@ -221,10 +221,12 @@ jobs:
     timeout-minutes: 25
     # The same list `npm publish` runs through `prepublishOnly`, so a pull
     # request and a publish cannot disagree about what is required. Publishing
-    # itself stays by hand: nothing here publishes. A pull request or a push is
-    # not a release, so the install gate there installs and serves without
-    # checking the version or comparing with npm (see scripts/release-check.mjs);
-    # a manual run checks both, as `npm publish` does.
+    # happens only from a release tag (release.yml for the server,
+    # release-cognium.yml for the CLI); nothing here publishes. A pull request
+    # or a push is not a release, so the install gate there installs and serves
+    # without checking the version or comparing with npm (see
+    # scripts/release-check.mjs); a manual run checks both, as `npm publish`
+    # does.
     env:
       RELEASE_CHECK: ${{ github.event_name != 'workflow_dispatch' && 'ci' || '' }}
     steps:
