@@ -661,14 +661,10 @@ runs no analysis, reads no file, changes nothing and blocks nothing. It can be
 turned off from `/config` (**Suggest find_callers after reading Java**) or with
 `COGNIUM_SUGGEST_FIND_CALLERS=off`.
 
-**Why, measured.** A paired bench found the navigation tools reached for in **1
-of 12** runs where they were available and the question was exactly theirs.
-Rewording the tool descriptions (0.5.1) moved that **0 of 5** runs; this
-suggestion moved it **6 of 6** (Fisher exact two-tailed p = 0.0022). The reading
-of why: the tools are listed in the session but their descriptions are fetched on
-demand, so wording cannot influence a choice the agent never looks up — naming
-the tool is what prompts it. From a bench: one repository, one prompt, six runs a
-cell, and no accuracy claim is made in either direction.
+**Why.** The navigation tools are listed in the session, but their descriptions
+are fetched on demand, so wording cannot prompt a choice the agent has not looked
+up; naming the tool, with the symbol filled in, is what prompts it. No accuracy
+claim is made in either direction.
 
 **Fixed, before it shipped.** The method pattern captured a **constructor** as a
 method name — `public AttackResult(` has a modifier and a name and no return
@@ -681,16 +677,11 @@ constructor is declared above its first method.
 Tested against `circle-ir` **4.10.0**. **Tool descriptions only.** No tool was
 added, removed or renamed; no input or output schema changed; no behaviour
 changed. The two navigation tools now open with the question each answers and
-say to call them before grepping for callers, because a paired bench found the
-tools reached for on 1 of 12 runs where they were available and the question
-was exactly theirs.
+say to call them before grepping for callers, because agents did not reliably
+reach for them when the question was exactly theirs.
 
-**What the wording is worth, measured:** on its own, not much. A second paired
-trial put this text against 0.5.0's on the same questions and found the tools
-reached for on 1 of 6 Claude Code runs against 0 of 6, and 0 of 6 Codex runs
-against 0 of 6 — no effect this bench can distinguish from none (n = 6 a cell).
 The change is kept because it costs nothing and describes the tools more
-accurately, not because it was shown to work.
+accurately, not because it was shown to change which tool an agent picks.
 
 ## [0.5.0] - 2026-10-02
 
