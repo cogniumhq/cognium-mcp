@@ -197,7 +197,7 @@ artifact none resolves is refused rather than answered as "0 calls". The
 answer is the object `cognium depcalls -f json` (formerly `cognium-dev depcalls`) prints: `calls[]` with the
 tests reaching each (covered when `tests[0].class` is `strong`), `covered`,
 `uncovered`, `unattributedSites[]` and `partial[]`, plus `engine`, `facts`,
-`counts` and truncation. The contract is C4 0.5.0 §11c.
+`counts` and truncation.
 
 It is computed by `@cognium/code-facts` 0.1.0, an exact dependency of the
 server since 0.8.1, on the same `circle-ir` (4.23.0) the server pins, so one
@@ -210,8 +210,7 @@ with one line saying so, and every other tool keeps serving.
 (the head) and `baseline_root` (the base), two separate checkouts. Both take
 `language` (`typescript` · `javascript` · `java` · `python` · `go`; by default
 the one family present), `root_kinds` (default every entry kind except `test`)
-and `limit`. The engine's answer is passed through unchanged; the contract is
-C4 0.3.0 §11, with `language` from 0.4.0.
+and `limit`. The engine's answer is passed through unchanged.
 
 Each declaration also carries a `decision` under one rule,
 `no-inferred-edge-decides@0.1`. An inferred edge neither proves code live nor

@@ -93,7 +93,7 @@ export { type ToolContext, type ToolResult } from './tools/types.js';
  * The handlers behind the graph and navigation tools, for a host that
  * answers on its own door with the tool's own code: the `cognium` CLI's
  * `deadcode`, `reach`, `depcalls`, `callers` and `callees` print what these
- * return, so the CLI and the MCP tool give one answer (one-CLI plan, A3).
+ * return, so the CLI and the MCP tool give one answer.
  */
 export {
   makeFindDeadCodeHandler,

@@ -1,6 +1,6 @@
 /**
  * `find_dead_code` and `removal_reach` — the engine's graph facts over stable
- * ids (C4 0.3.0 §11, `language` from 0.4.0; `dead-code@0.1` and
+ * ids (`dead-code@0.1` and
  * `removal-reach@0.1`).
  *
  * Both read a TypeScript / JavaScript, Java, Python or Go tree, build the

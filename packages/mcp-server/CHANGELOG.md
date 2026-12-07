@@ -42,7 +42,7 @@ schema changes.
 Tested against `circle-ir` **4.26.1** (the pin 1.0.2 shipped). Released
 together with `cognium` 5.1.0, which pins this exact version: the CLI's
 `deadcode`, `reach`, `depcalls`, `callers` and `callees` now print what these
-tools' handlers return (one-CLI spec A3). **The tool list is
+tools' handlers return. **The tool list is
 unchanged** (no input or output schema changes).
 
 ### Changed
@@ -393,7 +393,7 @@ uses.
   Go** (`buildTsCallGraph`, `buildJavaGraph`, `buildPythonGraph`,
   `buildGoGraph`), in one output shape. `language` picks the graph; by default
   the only family present is used, and a tree holding more than one is asked
-  to say which (C4 0.4.0).
+  to say which.
 - Both apply **the rule `no-inferred-edge-decides@0.1`**. Each fact gets a
   `decision`, and an inferred edge neither proves code live nor proves it
   dead:
@@ -460,7 +460,7 @@ published (the release train requires it).
 
 ### Added
 
-- **`dependency_calls`** (C4 0.5.0 §11, §11c; E02): for a Maven dependency
+- **`dependency_calls`**: for a Maven dependency
   bump, every call site that lands on the artifact, the tests that reach each
   one, and the sites that cannot be ruled in or out, in the shape of
   `cognium-dev depcalls -f json`. Inputs `project_root`, `artifact`
