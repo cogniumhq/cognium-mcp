@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-07
+
+Tested against `circle-ir` **4.26.1** (unchanged pin). The tool list and every
+published input schema are unchanged. One behavior change for callers: see
+**Consumer Impact** under the `disabledPasses` fix below. Also in this release:
+the package is published by the tag-based release workflow with npm provenance
+(#92), and internal references were removed (#94, #95).
+
 ### Fixed
 
 - **`scan` `disabledPasses` no longer ignores a finding rule_id** (#73). The

@@ -12,6 +12,8 @@ and the `cognium-ai` command line.
 
 ### Changed
 
+- Pins `@cognium/mcp-server` **1.1.2** (exact), tested against `circle-ir` **4.26.1**, as the publish gate requires. `cognium` 5.1.1 on npm still pins 1.1.1; this takes effect in the next `cognium` release.
+
 - `--file-timeout-ms` and `--cross-file-budget-ms` are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.
 
 ## [5.1.1] - 2026-12-01
