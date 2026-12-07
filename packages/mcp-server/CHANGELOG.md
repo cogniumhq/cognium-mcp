@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-08
+
+Tested against `circle-ir` **4.26.3** (pin moved from 4.26.1; same 4.26 minor,
+so optional modules built on 4.26 still load). No tool, input or output schema
+changes. circle-ir 4.26.2 and 4.26.3 carry analysis fixes (taint, entry points,
+dead code, SBOM Maven versions), so scan results can differ; see the circle-ir
+changelog.
+
 ## [1.1.2] - 2026-12-07
 
 Tested against `circle-ir` **4.26.1** (unchanged pin). The tool list and every

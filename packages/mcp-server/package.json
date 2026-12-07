@@ -1,6 +1,6 @@
 {
   "name": "@cognium/mcp-server",
-  "version": "1.1.2",
+  "version": "1.1.3",
   "description": "MCP server for cognium, the open-source checking engine: deterministic static-analysis tools for coding agents (Claude Code, Cursor, Claude Desktop). Also runs as cognium mcp",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -69,7 +69,7 @@
     "@cognium/code-facts": "0.1.0",
     "@modelcontextprotocol/core": "^2.3.1",
     "@modelcontextprotocol/server": "^2.4.0",
-    "circle-ir": "4.26.1",
+    "circle-ir": "4.26.3",
     "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
