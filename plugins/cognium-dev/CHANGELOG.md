@@ -5,7 +5,13 @@ All notable changes to the Cognium SAST plugin (`cognium-dev`) are documented in
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.1] - 2026-12-06
+
+Claude Code manifest 0.2.1, Cursor manifest 0.1.2.
+
+### Changed
+
+- **The MCP server is pinned.** Both MCP configs start `@cognium/mcp-server@1.1.1` instead of `npx -y @cognium/mcp-server`, which ran whatever `latest` was at every editor start. A new server release now reaches plugin users only through a plugin update that moves the pin.
 
 ### Fixed
 

@@ -28,6 +28,10 @@ node packages/mcp-server/dist/bin.js
 
 A tool reads a path only when it lies inside an allowed root. On stdio that root is the client's MCP roots when the client sends them, and `COGNIUM_MCP_ALLOWED_ROOTS` when it does not. When both are present, the client's roots only narrow the variable. With neither, the server still connects and the first `scan` fails with `path is not allowed: no allowed roots`. That refusal is the secure default. The directory the process was started in is never a root. Where a snippet below shows an example directory, replace it with your project directory.
 
+The examples start the latest release each time the client launches the
+server. To choose when you upgrade, pin a version:
+`@cognium/mcp-server@<version>`.
+
 ### Claude Desktop
 
 Claude Desktop does not send MCP roots, so `COGNIUM_MCP_ALLOWED_ROOTS` is required. The server it starts has no allowed root until this entry names one.
@@ -518,4 +522,10 @@ empty directory and checks what it serves.
 
 ## License
 
-MIT
+MIT, for this package. The optional peer `circle-ir-ai` is outside the
+open-source part: it is a separate package with its own licence, which is not
+MIT (PolyForm Noncommercial 1.0.0 as of `circle-ir-ai` 4.32.0; check its npm
+page). npm never installs it with this package. When it is installed next to
+the server, the server loads its tools from `circle-ir-ai/mcp` by default and
+lists the module under `capabilities.experimental["cognium/modules"]`. Set
+`COGNIUM_MCP_MODULES=none` to run only this package's MIT tools.
