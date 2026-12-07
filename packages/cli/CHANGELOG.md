@@ -10,10 +10,17 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.1.2] - 2026-12-08
+
+Tested against `circle-ir` **4.26.3**, `@cognium/mcp-server` **1.1.3** and
+`@cognium/project-profile-detect` **1.1.3** (all exact).
+
 ### Changed
 
-- Pins `@cognium/mcp-server` **1.1.2** (exact), tested against `circle-ir` **4.26.1**, as the publish gate requires. `cognium` 5.1.1 on npm still pins 1.1.1; this takes effect in the next `cognium` release.
-
+- `circle-ir` 4.26.1 → 4.26.3: analysis fixes (taint, entry points, dead code, SBOM Maven versions), so scan results can differ; see the circle-ir changelog.
+- `@cognium/mcp-server` 1.1.1 → 1.1.3: `scan` rejects a finding rule_id in `disabledPasses` instead of ignoring it (see its changelog's Consumer Impact).
+- `@cognium/project-profile-detect` 1.1.2 → 1.1.3: each Maven module's shape follows its own `<packaging>`.
+- `recheck` refuses when no changed file resolves under the scanned root (#90).
 - `--file-timeout-ms` and `--cross-file-budget-ms` are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.
 
 ## [5.1.1] - 2026-12-01
