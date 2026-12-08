@@ -11,7 +11,7 @@ Claude Code manifest 0.2.2, Cursor manifest 0.1.3.
 
 ### Changed
 
-- **The MCP server pin moved from `@cognium/mcp-server@1.1.1` to `@cognium/mcp-server@1.1.3`** in both MCP configs. 1.1.3 is tested against `circle-ir` 4.26.3, whose analysis fixes can change scan results. The tool list and schemas are unchanged.
+- **The MCP server pin moved from `@cognium/mcp-server@1.1.1` to `@cognium/mcp-server@1.1.3`** in both MCP configs. 1.1.3 is tested against `circle-ir` 4.26.3, whose analysis fixes can change scan results. The tool list and input schemas are unchanged; scan findings now include `pass` (since 1.1.2).
 
   **Consumer Impact** (from server 1.1.2): a `scan` `disabledPasses` entry that is a finding `rule_id`, or any other value the engine does not disable, now returns an error instead of a scan that still contains the finding. Pass the finding's `pass` instead. See `packages/mcp-server/CHANGELOG.md`.
 
