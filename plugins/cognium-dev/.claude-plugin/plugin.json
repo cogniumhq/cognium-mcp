@@ -1,7 +1,7 @@
 {
   "name": "cognium-dev",
   "displayName": "Cognium SAST",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Deterministic SAST and call-graph navigation via circle-ir MCP. Scan a project, explain taint findings, propose sanitizer-backed defensive fixes, and answer who calls a method with a resolution tier on every answer. No API keys.",
   "author": {
     "name": "Cognium Labs",
