@@ -10,6 +10,10 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Added
+
+- `entries --facts-arrow <dir>` writes `facts@2` for TypeScript and JavaScript trees as well as Java (circle-ir's `tsGraphFact2Set`): one Arrow IPC file per relation plus `manifest.json`, with `source` `ts-call-edges@0.1`. The `imports` relation is empty for these trees, since the TypeScript graph keeps module imports as module-to-module edges. Python and Go are refused with exit 2 and a message naming the missing fact builder, and so is `--facts-scheme facts@1` on a non-Java tree.
+
 ## [5.1.2] - 2026-12-08
 
 Tested against `circle-ir` **4.26.3**, `@cognium/mcp-server` **1.1.3** and

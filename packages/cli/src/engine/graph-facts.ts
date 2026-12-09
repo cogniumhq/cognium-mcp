@@ -26,6 +26,8 @@ import {
   buildPythonGraph,
   buildTsCallGraph,
   deadCode,
+  facts2ToArrow,
+  tsGraphFact2Set,
   dependencyCalls,
   deriveStableIds,
   mavenArtifact,
@@ -134,7 +136,8 @@ export interface EntriesCliOptions {
   /**
    * Directory for the `facts@2` relations as
    * Arrow IPC files plus `manifest.json`, written after the graph is built.
-   * Java only. The report is the same with or without it.
+   * Java, TypeScript and JavaScript (`facts@1`: Java only). The report is the
+   * same with or without it.
    */
   factsArrow?: string;
   /** The fact schema `factsArrow` writes: `facts@2` (the default) or `facts@1`. Needs `factsArrow`. */
@@ -144,6 +147,18 @@ export interface EntriesCliOptions {
 /** The fact schemas `entries --facts-arrow` can write. */
 export const FACTS_SCHEME_NAMES = ['facts@1', 'facts@2'] as const;
 export type FactsSchemeName = (typeof FACTS_SCHEME_NAMES)[number];
+
+/** The languages `entries --facts-arrow` writes facts for; the engine has no fact builder for the others yet. */
+export const FACTS_LANGUAGES: readonly GraphLanguage[] = ['java', 'typescript'];
+
+/** Why `--facts-arrow` refuses a language, or `undefined` when it can write it under `scheme`. */
+export function factsRefusal(language: GraphLanguage, scheme: FactsSchemeName | undefined): string | undefined {
+  if (!FACTS_LANGUAGES.includes(language)) {
+    return `--facts-arrow is available for Java, TypeScript and JavaScript trees only (the engine has no ${FAMILY_NAMES[language]} fact builder yet)`;
+  }
+  if (language !== 'java' && scheme === 'facts@1') return '--facts-scheme facts@1 is available for Java trees only; TypeScript and JavaScript write facts@2';
+  return undefined;
+}
 
 export interface DepCallsCliOptions {
   /** `groupId:artifactId[:version]`. */
@@ -202,12 +217,13 @@ export function parseReachOptions(o: Raw): ReachCliOptions {
 export function parseEntriesOptions(o: Raw): EntriesCliOptions {
   const language = parseGraphLanguage(o.language ?? o.l);
   const factsArrow = optionalString('facts-arrow', o['facts-arrow']);
-  if (factsArrow !== undefined && language !== undefined && language !== 'java') {
-    throw new UsageError('--facts-arrow is available for --language java only');
-  }
   const scheme = optionalString('facts-scheme', o['facts-scheme']);
   if (scheme !== undefined && !(FACTS_SCHEME_NAMES as readonly string[]).includes(scheme)) {
     throw new UsageError(`unsupported --facts-scheme '${scheme}' (expected ${FACTS_SCHEME_NAMES.join('|')})`);
+  }
+  if (factsArrow !== undefined && language !== undefined) {
+    const refusal = factsRefusal(language, scheme as FactsSchemeName | undefined);
+    if (refusal) throw new UsageError(refusal);
   }
   if (scheme !== undefined && factsArrow === undefined) throw new UsageError('--facts-scheme needs --facts-arrow <dir>');
   return {
@@ -394,7 +410,20 @@ export async function buildGraph(root: string, language: GraphLanguage, graphOpt
     return buildGoGraph(sources(root, 'go'), modulePath ? { modulePath } : {});
   }
   const files = sources(root, 'typescript');
-  return buildTsCallGraph(files, { packages: manifests(root, files) });
+  const graph = await buildTsCallGraph(files, { packages: manifests(root, files) });
+  if (graphOptions.emitFacts !== 'arrow') return graph;
+  const scheme = graphOptions.factsScheme ?? 'facts@2';
+  if (scheme !== 'facts@2') throw new UsageError(factsRefusal(language, scheme) ?? `${scheme}: not available for TypeScript and JavaScript`);
+  // Every file of the graph, and only those. `imports` stays empty: the
+  // TypeScript graph keeps module imports as module-to-module edges, which
+  // facts@2 has no relation for.
+  const inGraph = new Set(graph.files.map((f) => f.file));
+  const inputs = files.filter((f) => inGraph.has(f.path)).map((f) => ({ path: f.path, code: f.code, imports: [] }));
+  const facts = await facts2ToArrow(tsGraphFact2Set(graph, inputs), {
+    source: 'ts-call-edges@0.1',
+    engine: `circle-ir@${engineIdentity().version}`,
+  });
+  return { ...graph, facts };
 }
 
 async function headIds(root: string, language: GraphLanguage): Promise<StableIdFile[]> {
@@ -569,7 +598,10 @@ export function writeFactsArrow(dir: string, facts: FactsArrow | Facts2Arrow): s
 export async function computeEntries(path: string, opts: EntriesCliOptions): Promise<EntriesReport> {
   const root = checkDirectory(path);
   const language = pickLanguage([root], opts.language);
-  if (opts.factsArrow !== undefined && language !== 'java') throw new UsageError('--facts-arrow is available for Java trees only');
+  if (opts.factsArrow !== undefined) {
+    const refusal = factsRefusal(language, opts.factsScheme);
+    if (refusal) throw new UsageError(refusal);
+  }
   const scheme = opts.factsScheme ?? 'facts@2';
   const graph = await buildGraph(root, language, { exportedPackages: opts.exportedPackages, ...(opts.factsArrow !== undefined ? { emitFacts: 'arrow' as const, factsScheme: scheme } : {}) });
   if (opts.factsArrow !== undefined) {

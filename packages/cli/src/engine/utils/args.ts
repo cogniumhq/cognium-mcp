@@ -146,11 +146,11 @@ GRAPH FACT OPTIONS (deadcode, reach, entries, depcalls):
                                else ~/.m2/repository]
   --limit <n>                deadcode, reach, depcalls, with -f json: most items per list,
                                as the MCP tool's limit [default: all]
-  --facts-arrow <dir>        entries, Java only: also write the fact relations (facts@2 by
-                               default) as Arrow IPC files plus manifest.json into <dir>;
-                               the report itself is unchanged
+  --facts-arrow <dir>        entries, Java, TypeScript and JavaScript: also write the fact
+                               relations (facts@2 by default) as Arrow IPC files plus
+                               manifest.json into <dir>; the report itself is unchanged
   --facts-scheme <scheme>    entries, with --facts-arrow: the fact schema to write
-                               (facts@1|facts@2) [default: facts@2]
+                               (facts@1|facts@2; facts@1 for Java only) [default: facts@2]
 
 RECHECK OPTIONS:
   --changed <files>          The changed files (comma-separated, or @list.txt)
@@ -292,6 +292,7 @@ EXAMPLES:
   cognium-dev entries . -f json
   cognium-dev entries . --language java -f json -o entries.json --facts-arrow ./facts
   cognium-dev entries . --language java --facts-arrow ./facts --facts-scheme facts@1
+  cognium-dev entries . --language ts --facts-arrow ./facts
   cognium-dev depcalls --artifact org.apache.logging.log4j:log4j-core:2.17.1 . -f json
   cognium-dev recheck . --changed-from origin/main --expect-gone 'CWE-89|src/App.java|<decl>|sql_injection'
   cognium-dev list-passes
