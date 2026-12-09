@@ -119,8 +119,8 @@ export const BASE_SPECS: readonly Spec[] = [
     description: 'the entry-point index (routes, listeners, mains, exports, …)',
     opts: [
       ...GRAPH_COMMON,
-      { flags: '--facts-arrow <dir>', key: 'facts-arrow', help: 'Java: also write the fact relations as Arrow IPC files into <dir>' },
-      { flags: '--facts-scheme <scheme>', key: 'facts-scheme', help: 'facts@1|facts@2 [default: facts@2]' },
+      { flags: '--facts-arrow <dir>', key: 'facts-arrow', help: 'Java, TypeScript, JavaScript: also write the fact relations as Arrow IPC files into <dir>' },
+      { flags: '--facts-scheme <scheme>', key: 'facts-scheme', help: 'facts@1 (Java only)|facts@2 [default: facts@2]' },
       { flags: '--exported-packages', key: 'exported-packages', help: 'Java: MANIFEST.MF Export-Package types are export entries' },
       LOG_LEVEL,
     ],
