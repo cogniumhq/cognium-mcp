@@ -10,6 +10,15 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Changed
+
+- `scan --category security` no longer reports the `hardening` rules, a new category for real checks that are not source-to-sink attacker flows: log injection (CWE-117), CRLF (CWE-113), external taint escape, trust boundary, cache poisoning, weak hash, crypto and random, insecure cookie, password handling (weak hash, encoding, plaintext storage, cleartext transport), sensitive data in logs, the framing headers (`missing-x-frame-options`, `x-frame-options-allow-from`, `missing-csp-frame-ancestors`, `xfo-csp-mismatch`), `cors-wildcard-origin`, `cors-http-origin`, `cache-no-vary` and the `html-*` rules. `--category security,hardening` reports them again, and `--category hardening` reports only them. The CSRF rules and `cors-reflected-origin` and `cors-null-origin` stay in `security`.
+  - **Exit code.** Exit code 1 counts only the security and hardening findings (and cross-file taint paths) that are reported; reliability, performance and other quality findings never set it. So `scan --category security` now exits 0 where it used to exit 1 when only these rules had findings. To get the old behaviour back, use `--category security,hardening` (or no `--category`).
+  - **Unchanged:** a scan without `--category` reports every finding as before, and JSON and SARIF findings keep category `security` and their rule ids. `circle-ir` is not changed; this is a filter in the CLI. The MCP server's `scan` tool is not changed.
+  - **Config files.** A `categories` list in `cognium.config.json` that names `security` also selects `hardening`, so existing configs report what they did before; `--category` on the command line overrides it. `cognium init` now writes `hardening` in `categories`.
+  - **Unknown categories.** A name in `--category`, or in the `categories` list of `cognium.config.json`, that is not a valid category now exits 2 and prints the valid names. It used to filter out every finding and exit 0. An empty `--category ''` is an error too.
+  - `cognium passes hardening` lists the passes behind the category, and `cognium passes` and `cognium passes security` list them under `HARDENING`, not `SECURITY` (and `passes --json` gives them the category `hardening`). The `html-*` rules are not in the pass registry, so the list does not show them. A category with no passes prints the valid category names.
+
 ### Added
 
 - `entries --facts-arrow <dir>` writes `facts@2` for TypeScript and JavaScript trees as well as Java (circle-ir's `tsGraphFact2Set`): one Arrow IPC file per relation plus `manifest.json`, with `source` `ts-call-edges@0.1`. The `imports` relation is empty for these trees, since the TypeScript graph keeps module imports as module-to-module edges. Python and Go are refused with exit 2 and a message naming the missing fact builder, and so is `--facts-scheme facts@1` on a non-Java tree.
