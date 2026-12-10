@@ -49,7 +49,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--threads <n>', key: 'threads', help: 'parallel analysis threads [default: 4]' },
       { flags: '--file-timeout-ms <n>', key: 'file-timeout-ms', help: 'skip a file whose analysis passes n ms [default: 0 = no limit]. --file-timeout-ms and --cross-file-budget-ms are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.' },
       { flags: '--severity <level>', key: 'severity', help: 'one level = minimum; a list = exact match (low,medium,high,critical)' },
-      { flags: '--category <cats>', key: 'category', help: 'security,reliability,performance,maintainability,architecture' },
+      { flags: '--category <cats>', key: 'category', help: 'security,hardening,reliability,performance,maintainability,architecture' },
       { flags: '--exclude-cwe <cwes>', key: 'exclude-cwe', help: 'CWEs to leave out, e.g. CWE-330,CWE-327' },
       { flags: '--disable-pass <passes>', key: 'disable-pass', help: 'passes to turn off' },
       EXCLUDE_TESTS, PROFILE,

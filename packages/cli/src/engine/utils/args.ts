@@ -190,8 +190,17 @@ SCAN OPTIONS:
                                - Multiple levels: exact match (e.g., "critical,high" shows only those)
                                - Valid levels: low, medium, high, critical
   --category <cats>          Filter by finding category (comma-separated):
-                               - Valid categories: security, reliability, performance,
-                                 maintainability, architecture
+                               - Valid categories: security, hardening, reliability,
+                                 performance, maintainability, architecture
+                               - "security" leaves out the hardening rules (log injection, CRLF,
+                                 external taint escape, weak hash/crypto/random, insecure cookie,
+                                 sensitive data in logs, framing headers, wildcard CORS, HTML
+                                 markup, password handling, cache, trust boundary); add them with
+                                 --category security,hardening. Exit code 1 counts only the
+                                 security and hardening findings that are reported.
+                               - An unknown category name is an error (exit 2)
+                               - A "categories" list in cognium.config.json that names security
+                                 keeps reporting them; --category on the command line overrides it
   --exclude-cwe <cwes>       Exclude specific CWEs (comma-separated, e.g., "CWE-330,CWE-327")
   --disable-pass <passes>    Disable specific passes (comma-separated, e.g., "naming-convention,todo-in-prod")
   --exclude-tests            Exclude test files and directories
