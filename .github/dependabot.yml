@@ -34,8 +34,9 @@ updates:
           - "typescript-eslint"
           - "@typescript-eslint/*"
 
-  # Pinned action tags go stale silently and are a supply-chain surface in
-  # their own right.
+  # Pinned actions go stale silently and are a supply-chain surface in their
+  # own right. Every action is pinned to a commit SHA with its tag in a
+  # comment (scripts/action-pins.test.mjs); Dependabot moves both together.
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -1,5 +1,5 @@
 /**
- * `dependency_calls` (C4 0.5.0 §11c): the calls into one Maven artifact, the
+ * `dependency_calls`: the calls into one Maven artifact, the
  * tests that reach them, and the sites that cannot be ruled in or out.
  *
  * What is pinned here:

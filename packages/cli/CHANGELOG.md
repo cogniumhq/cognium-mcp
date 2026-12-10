@@ -10,6 +10,95 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Changed
+
+- `scan --category security` no longer reports the `hardening` rules, a new category for real checks that are not source-to-sink attacker flows: log injection (CWE-117), CRLF (CWE-113), external taint escape, trust boundary, cache poisoning, weak hash, crypto and random, insecure cookie, password handling (weak hash, encoding, plaintext storage, cleartext transport), sensitive data in logs, the framing headers (`missing-x-frame-options`, `x-frame-options-allow-from`, `missing-csp-frame-ancestors`, `xfo-csp-mismatch`), `cors-wildcard-origin`, `cors-http-origin`, `cache-no-vary` and the `html-*` rules. `--category security,hardening` reports them again, and `--category hardening` reports only them. The CSRF rules and `cors-reflected-origin` and `cors-null-origin` stay in `security`.
+  - **Exit code.** Exit code 1 counts only the security and hardening findings (and cross-file taint paths) that are reported; reliability, performance and other quality findings never set it. So `scan --category security` now exits 0 where it used to exit 1 when only these rules had findings. To get the old behaviour back, use `--category security,hardening` (or no `--category`).
+  - **Unchanged:** a scan without `--category` reports every finding as before, and JSON and SARIF findings keep category `security` and their rule ids. `circle-ir` is not changed; this is a filter in the CLI. The MCP server's `scan` tool is not changed.
+  - **Config files.** A `categories` list in `cognium.config.json` that names `security` also selects `hardening`, so existing configs report what they did before; `--category` on the command line overrides it. `cognium init` now writes `hardening` in `categories`.
+  - **Unknown categories.** A name in `--category`, or in the `categories` list of `cognium.config.json`, that is not a valid category now exits 2 and prints the valid names. It used to filter out every finding and exit 0. An empty `--category ''` is an error too.
+  - `cognium passes hardening` lists the passes behind the category, and `cognium passes` and `cognium passes security` list them under `HARDENING`, not `SECURITY` (and `passes --json` gives them the category `hardening`). The `html-*` rules are not in the pass registry, so the list does not show them. A category with no passes prints the valid category names.
+
+### Added
+
+- `entries --facts-arrow <dir>` writes `facts@2` for TypeScript and JavaScript trees as well as Java (circle-ir's `tsGraphFact2Set`): one Arrow IPC file per relation plus `manifest.json`, with `source` `ts-call-edges@0.1`. The `imports` relation is empty for these trees, since the TypeScript graph keeps module imports as module-to-module edges. Python and Go are refused with exit 2 and a message naming the missing fact builder, and so is `--facts-scheme facts@1` on a non-Java tree.
+
+## [5.1.2] - 2026-12-08
+
+Tested against `circle-ir` **4.26.3**, `@cognium/mcp-server` **1.1.3** and
+`@cognium/project-profile-detect` **1.1.3** (all exact).
+
+### Changed
+
+- `circle-ir` 4.26.1 → 4.26.3: analysis fixes (taint, entry points, dead code, SBOM Maven versions), so scan results can differ; see the circle-ir changelog.
+- `@cognium/mcp-server` 1.1.1 → 1.1.3: `scan` rejects a finding rule_id in `disabledPasses` instead of ignoring it (see its changelog's Consumer Impact).
+- `@cognium/project-profile-detect` 1.1.2 → 1.1.3: each Maven module's shape follows its own `<packaging>`.
+- `recheck` refuses when no changed file resolves under the scanned root (#90).
+- `--file-timeout-ms` and `--cross-file-budget-ms` are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.
+
+## [5.1.1] - 2026-12-01
+
+Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server` **1.1.1**
+(both exact). Ships the server release that names `cognium` in its package
+description and adds the `cognium-mcp-server` command; no CLI behavior changes.
+
+## [5.1.0] - unreleased
+
+**One answer between the CLI and MCP.** Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server`
+**1.1.0** (both exact), the circle-ir pin 5.0.2 shipped.
+
+### Changed
+
+- **`deadcode`, `reach` and `depcalls` with `-f json` print the MCP tool's
+  answer, byte for byte**: `find_dead_code`, `removal_reach` and
+  `dependency_calls`, computed by the server's own handlers (one
+  implementation, on one pin). This replaces the cognium-dev JSON shapes the
+  5.0 notes recorded as a gap: `root` is now `projectRoot` (`reach`: `base` /
+  `baseRef` are now `baselineRoot`), and the JSON gains the tool's `decision`
+  per fact, `decisions`, `entrySet`, `scope`, `truncated` and `provenance`;
+  `deadcode` lists only the facts asked for (`--verdicts`, default
+  `dead,may-be-live`, now passed as the tool's `verdicts`) and no longer
+  echoes `verdicts`. `depcalls -f json` is `@cognium/code-facts`'
+  `dependency-calls` answer in the tool's envelope (`facts`, `counts`,
+  `totalCalls`). The flags map one to one onto the tool's inputs (table in
+  `src/engine/graph-one-answer.ts`). Text and SARIF output are unchanged.
+- `reach --base <git ref>` still exports the ref to a temporary directory;
+  the JSON's `baselineRoot` is that directory, as the tool reports it.
+- Lists are not cut by default on the CLI (an MCP client gets 500 by
+  default, at most 5,000): a file on disk is not a model's context window.
+
+### Added
+
+- **`cognium callers [path]` and `cognium callees [path]`**: who calls a
+  method and what a method calls, as MCP `find_callers` / `find_callees`
+  answer it (Java, TypeScript / JavaScript, Python, Go, Rust, Bash, HTML).
+  `--symbol <fqn>` or `--site <file>:<line>:<method>`, `--language`,
+  `--tiers exact,polymorphic,inferred`, `--limit` (at most 1000), `-f text|json`,
+  `-o`. `-f json` is the tool's JSON text; every answer has its tier, every
+  unresolved site its reason, and `scope` says what was searched. Exit 0
+  whatever they find, 2 for a bad request.
+- **`--limit <n>`** on `deadcode`, `reach` and `depcalls` (with `-f json`):
+  the tool's `limit`.
+- **`ctx.analysis.stats()`** (module contract 1.1, additive): how many
+  analyses a run computed and how many `project()` calls reused one. One
+  analysis per root per run is shared by every module command and by
+  `scan --llm`. The circle-ir-ai side, its commands reading `ctx.analysis`
+  instead of parsing again, ships in a circle-ir-ai release; until then it
+  lists them in its module's `gaps`.
+- CI: the "one answer" gate compares `deadcode` / `reach` / `depcalls -f json`
+  with the MCP tool's text byte for byte, and `callers` / `callees` with the
+  tool's answer (all but the engine's `timing` and the per-process
+  `cacheHit`); `depcalls` reads a local jar fixture (no network). The
+  no-egress gate covers the new paths.
+
+## [5.0.2] - 2026-12-01 (unpublished)
+
+Tested against `circle-ir` **4.26.1** and `@cognium/mcp-server` **1.0.2** (both exact). No command or flag changes; scan results follow circle-ir 4.26.1.
+
+### Fixed
+
+- **`circle-ir` pin 4.26.0 → 4.26.1** (exact) and `@cognium/mcp-server` 1.0.1 → 1.0.2. circle-ir 4.26.1 no longer reports a key part of a multi-part cache port as the cached value (`cache_poisoning`, cogniumhq/cognium-dev#1509), and carries the other fixes listed in its changelog (JS/TS D1 write results and `log_injection`, Java `Html` classes, Java `var` initializer types, Java `ProcessBuilder` source attribution).
+
 ## [5.0.1] - 2026-11-30 (unpublished)
 
 Tested against `circle-ir` **4.26.0** and `@cognium/mcp-server` **1.0.1** (both exact). No command or flag changes; Python `log_injection` results follow circle-ir 4.26.0.
@@ -111,12 +200,12 @@ Tests ported with it: `tool-arguments`, `vue-scan`, `include-speculative`,
 
 ### Not in 5.0.0 (recorded gaps)
 
-- `callers` / `callees` come in 5.1.
+- `callers` / `callees` come in 5.1 (done in 5.1.0).
 - One answer is checked in CI for `scan` (the finding set) and `deps`
   (by construction). `deadcode`, `reach` and `depcalls` keep the cognium-dev
   JSON shapes, which differ from the MCP tools' (`root` vs `projectRoot`, the
   `verdicts` filter, MCP's extra `decisions` / `entrySet`); making them one is
-  5.1 work.
+  5.1 work (done in 5.1.0).
 - A syntax error inside an HTML `<script>` reads `whole`: circle-ir 4.24 does
   not report parse errors from embedded scripts yet.
 - The OWASP BenchmarkJava `tp_loss=0` comparison against cognium-dev 4.24.0

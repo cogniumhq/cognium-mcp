@@ -71,10 +71,10 @@ export const COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
   ],
   metrics: ['language', 'l', 'format', 'f', 'output', 'o', 'quiet', 'q', 'category', 'exclude-tests', 'profile', 'p'],
   sbom: ['format', 'f', 'output', 'o', 'name', 'prod-only', 'prod', 'deterministic', 'license-map', 'profile', 'p'],
-  deadcode: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'verdicts', 'bound-registrations', 'exported-packages'],
-  reach: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'bound-registrations', 'base', 'exported-packages'],
+  deadcode: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'verdicts', 'bound-registrations', 'exported-packages', 'limit'],
+  reach: ['language', 'l', 'format', 'f', 'output', 'o', 'root-kinds', 'bound-registrations', 'base', 'exported-packages', 'limit'],
   entries: ['language', 'l', 'format', 'f', 'output', 'o', 'facts-arrow', 'facts-scheme', 'exported-packages'],
-  depcalls: ['language', 'l', 'format', 'f', 'output', 'o', 'artifact', 'jar', 'maven-repo'],
+  depcalls: ['language', 'l', 'format', 'f', 'output', 'o', 'artifact', 'jar', 'maven-repo', 'limit'],
   recheck: ['changed', 'changed-from', 'baseline', 'scope', 'expect-gone', 'renames', 'output', 'o'],
   'list-passes': [],
   init: [],
@@ -144,11 +144,13 @@ GRAPH FACT OPTIONS (deadcode, reach, entries, depcalls):
   --jar <file>               depcalls: the resolved jar to read packages from
   --maven-repo <dir>         depcalls: local Maven repository [default: $MAVEN_REPO_LOCAL,
                                else ~/.m2/repository]
-  --facts-arrow <dir>        entries, Java only: also write the fact relations (facts@2 by
-                               default) as Arrow IPC files plus manifest.json into <dir>;
-                               the report itself is unchanged
+  --limit <n>                deadcode, reach, depcalls, with -f json: most items per list,
+                               as the MCP tool's limit [default: all]
+  --facts-arrow <dir>        entries, Java, TypeScript and JavaScript: also write the fact
+                               relations (facts@2 by default) as Arrow IPC files plus
+                               manifest.json into <dir>; the report itself is unchanged
   --facts-scheme <scheme>    entries, with --facts-arrow: the fact schema to write
-                               (facts@1|facts@2) [default: facts@2]
+                               (facts@1|facts@2; facts@1 for Java only) [default: facts@2]
 
 RECHECK OPTIONS:
   --changed <files>          The changed files (comma-separated, or @list.txt)
@@ -178,14 +180,27 @@ SCAN OPTIONS:
   --file-timeout-ms <n>      Skip a file whose analysis takes longer than n ms and report it
                                as an error [default: 0 = no limit]. A step that cannot be
                                interrupted is stopped after 2n ms (at least n + 1000): the
-                               scan ends with the file named on stderr (exit status 143)
+                               scan ends with the file named on stderr (exit status 143).
+                               --file-timeout-ms and --cross-file-budget-ms are wall-clock,
+                               so a scan with either one set can change between identical
+                               runs when the host is busy. Reproducible or CI-gated scans
+                               should leave both at 0.
   --severity <level>         Filter by severity:
                                - Single level: minimum severity (e.g., "high" shows high+critical)
                                - Multiple levels: exact match (e.g., "critical,high" shows only those)
                                - Valid levels: low, medium, high, critical
   --category <cats>          Filter by finding category (comma-separated):
-                               - Valid categories: security, reliability, performance,
-                                 maintainability, architecture
+                               - Valid categories: security, hardening, reliability,
+                                 performance, maintainability, architecture
+                               - "security" leaves out the hardening rules (log injection, CRLF,
+                                 external taint escape, weak hash/crypto/random, insecure cookie,
+                                 sensitive data in logs, framing headers, wildcard CORS, HTML
+                                 markup, password handling, cache, trust boundary); add them with
+                                 --category security,hardening. Exit code 1 counts only the
+                                 security and hardening findings that are reported.
+                               - An unknown category name is an error (exit 2)
+                               - A "categories" list in cognium.config.json that names security
+                                 keeps reporting them; --category on the command line overrides it
   --exclude-cwe <cwes>       Exclude specific CWEs (comma-separated, e.g., "CWE-330,CWE-327")
   --disable-pass <passes>    Disable specific passes (comma-separated, e.g., "naming-convention,todo-in-prod")
   --exclude-tests            Exclude test files and directories
@@ -209,6 +224,10 @@ SCAN OPTIONS:
                                On exceed: partial taint paths kept, remaining
                                cross-file phases skipped, cross_file_budget_exceeded
                                surfaced in output (text warning / JSON / SARIF field).
+                               --file-timeout-ms and --cross-file-budget-ms are wall-clock,
+                               so a scan with either one set can change between identical
+                               runs when the host is busy. Reproducible or CI-gated scans
+                               should leave both at 0.
   --max-project-source-chars <n>
                              Cap the per-file phase by total source characters
                                [default: scaled to this process's V8 heap limit
@@ -282,6 +301,7 @@ EXAMPLES:
   cognium-dev entries . -f json
   cognium-dev entries . --language java -f json -o entries.json --facts-arrow ./facts
   cognium-dev entries . --language java --facts-arrow ./facts --facts-scheme facts@1
+  cognium-dev entries . --language ts --facts-arrow ./facts
   cognium-dev depcalls --artifact org.apache.logging.log4j:log4j-core:2.17.1 . -f json
   cognium-dev recheck . --changed-from origin/main --expect-gone 'CWE-89|src/App.java|<decl>|sql_injection'
   cognium-dev list-passes

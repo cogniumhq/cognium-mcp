@@ -1,6 +1,6 @@
 /**
  * `find_dead_code` and `removal_reach` — the engine's graph facts over stable
- * ids (C4 0.3.0 §11, `language` from 0.4.0; `dead-code@0.1` and
+ * ids (`dead-code@0.1` and
  * `removal-reach@0.1`).
  *
  * Both read a TypeScript / JavaScript, Java, Python or Go tree, build the
@@ -50,12 +50,14 @@ import {
   deadCode,
   deriveStableIds,
   entryIndexDigest,
+  registrationFileKind,
   removalReach,
   type DeadCodeFact,
   type EntryCertainty,
   type EntryKind,
   type ReachInput,
   type ReachPath,
+  type RegistrationFile,
   type StableIdFile,
   type SupportedLanguage,
   type TsPackageManifest,
@@ -370,6 +372,48 @@ function serviceFiles(root: string): { path: string; text: string }[] {
   return out;
 }
 
+/** Past this a registering file (a generated `plugin.xml`) is not read, as in the CLI. */
+export const MAX_REGISTRATION_FILE_BYTES = 32 * 1024 * 1024;
+
+/**
+ * The registering files circle-ir reads Java entries from (OSGi DS
+ * `OSGI-INF/*.xml`, `META-INF/MANIFEST.MF`, `plugin.xml`, `web.xml`, …),
+ * chosen by the library's own rule (`registrationFileKind`); the library
+ * reads no files itself. The same walk rules as `serviceFiles`: skipped and
+ * hidden directories are not entered and a symlink is never followed. The
+ * `cognium` CLI has always passed these; since 1.1.0 the tools do too, so
+ * both give one answer for a Java tree.
+ */
+function registrationFiles(root: string, maxBytes = MAX_REGISTRATION_FILE_BYTES): RegistrationFile[] {
+  const skipped = new Set(SKIPPED_DIRECTORIES);
+  const out: RegistrationFile[] = [];
+  const walk = (dir: string): void => {
+    let names: string[];
+    try {
+      names = readdirSync(dir).sort();
+    } catch {
+      return;
+    }
+    for (const name of names) {
+      if (skipped.has(name) || name.startsWith('.')) continue;
+      const abs = join(dir, name);
+      let st;
+      try {
+        st = lstatSync(abs);
+      } catch {
+        continue;
+      }
+      if (st.isDirectory()) walk(abs);
+      else if (st.isFile() && st.size <= maxBytes) {
+        const rel = toRepoPath(root, abs);
+        if (registrationFileKind(rel) !== null) out.push({ path: rel, text: readFileSync(abs, 'utf8') });
+      }
+    }
+  };
+  walk(root);
+  return out;
+}
+
 function familiesIn(root: string): Set<GraphLanguage> {
   const present = new Set<GraphLanguage>();
   for (const family of Object.keys(FAMILY_LANGUAGES) as GraphLanguage[]) {
@@ -407,10 +451,20 @@ function pickLanguage(
 }
 
 /** The engine's reach input for one tree, with how many files it read. */
-async function buildGraph(root: string, language: GraphLanguage, maxFiles: number): Promise<{ graph: ReachInput; files: number }> {
+async function buildGraph(
+  root: string,
+  language: GraphLanguage,
+  maxFiles: number,
+  java: { exportedPackages?: boolean } = {},
+): Promise<{ graph: ReachInput; files: number }> {
   if (language === 'java') {
     const files = sourcesOf(root, 'java', maxFiles);
-    return { graph: await buildJavaGraph(files, { serviceFiles: serviceFiles(root) }), files: files.length };
+    const graph = await buildJavaGraph(files, {
+      serviceFiles: serviceFiles(root),
+      registrationFiles: registrationFiles(root),
+      ...(java.exportedPackages ? { exportedPackages: true } : {}),
+    });
+    return { graph, files: files.length };
   }
   if (language === 'python') {
     const files = sourcesOf(root, 'python', maxFiles);
@@ -616,10 +670,25 @@ export const findDeadCodeConfig = {
   annotations: READ_ONLY_ANNOTATIONS,
 } as const;
 
-/** Seams for tests; the server passes none. */
+/**
+ * Seams for tests, and the `cognium` CLI's own flags; the server passes none.
+ * They are not tool inputs (the tool list is unchanged): a host that builds a
+ * handler with them gets the answer the same code computes for those options.
+ */
 export interface GraphToolOptions {
   /** Most files read from one tree before it is refused. Default `MAX_GRAPH_FILES`. */
   maxFiles?: number;
+  /** Java: narrow a `Class.forName` site to the types its result is cast to (`cognium deadcode --bound-registrations`). */
+  boundRegistrations?: boolean;
+  /** Java: MANIFEST.MF `Export-Package` types are export entries (`cognium deadcode --exported-packages`). */
+  exportedPackages?: boolean;
+}
+
+/** The engine options a host asked for, refused for a tree that is not Java. */
+function javaOnly(opts: GraphToolOptions, language: GraphLanguage): string | null {
+  if (language === 'java') return null;
+  if (opts.exportedPackages) return 'exported packages are available for Java trees only';
+  return null;
 }
 
 export function makeFindDeadCodeHandler(opts: GraphToolOptions = {}) {
@@ -639,16 +708,21 @@ export function makeFindDeadCodeHandler(opts: GraphToolOptions = {}) {
     const root = resolve(args.project_root);
     const picked = pickLanguage([{ name: 'project_root', root }], args.language);
     if ('error' in picked) return errorResult(picked.error);
+    const notJava = javaOnly(opts, picked.language);
+    if (notJava) return errorResult(notJava);
     let built;
     try {
-      built = await buildGraph(root, picked.language, maxFiles);
+      built = await buildGraph(root, picked.language, maxFiles, { exportedPackages: opts.exportedPackages });
     } catch (err) {
       if (err instanceof TooManyFiles) return errorResult(err.message);
       throw err;
     }
     const { graph, files } = built;
     const rootKinds = uniqueKinds(args.root_kinds);
-    const result = deadCode(graph, rootKinds ? { rootKinds } : {});
+    const result = deadCode(graph, {
+      ...(rootKinds ? { rootKinds } : {}),
+      ...(opts.boundRegistrations ? { boundRegistrations: true } : {}),
+    });
     const limit = args.limit ?? DEFAULT_GRAPH_FACT_LIMIT;
     const roots = entrySet(graph.entries, result.rootKinds, limit, graph.files);
     const decided = result.facts.map(f => ({
@@ -791,10 +865,12 @@ export function makeRemovalReachHandler(opts: GraphToolOptions = {}) {
       args.language,
     );
     if ('error' in picked) return errorResult(picked.error);
+    const notJava = javaOnly(opts, picked.language);
+    if (notJava) return errorResult(notJava);
     let built;
     let headFiles: StableIdFile[];
     try {
-      built = await buildGraph(base, picked.language, maxFiles);
+      built = await buildGraph(base, picked.language, maxFiles, { exportedPackages: opts.exportedPackages });
       headFiles = await headIds(head, picked.language, maxFiles);
     } catch (err) {
       if (err instanceof TooManyFiles) return errorResult(err.message);
@@ -802,7 +878,10 @@ export function makeRemovalReachHandler(opts: GraphToolOptions = {}) {
     }
     const baseGraph = built.graph;
     const rootKinds = uniqueKinds(args.root_kinds);
-    const result = removalReach(baseGraph, headFiles, rootKinds ? { rootKinds } : {});
+    const result = removalReach(baseGraph, headFiles, {
+      ...(rootKinds ? { rootKinds } : {}),
+      ...(opts.boundRegistrations ? { boundRegistrations: true } : {}),
+    });
     const limit = args.limit ?? DEFAULT_GRAPH_FACT_LIMIT;
     const roots = entrySet(baseGraph.entries, result.rootKinds, limit, baseGraph.files);
     const reachedByPartial = partialReach(baseGraph);

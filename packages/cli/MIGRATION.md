@@ -12,7 +12,7 @@ come from the optional `circle-ir-ai` module (PolyForm-NC):
 | `cognium-dev scan <path> [flags]` | `cognium scan [path] [flags]` — every flag kept (`-l`, `-f`, `-o`, `-q`, `--severity`, `--category`, `--exclude-cwe`, `--exclude-tests`, `--file-timeout-ms`, `--include-speculative`, `-l vue`, …); `[path]` defaults to `.`; adds `--fail-on-partial` and `--allow-empty` |
 | `cognium-dev metrics <path>` | `cognium metrics <path>` |
 | `cognium-dev sbom <path>` | `cognium sbom <path>` |
-| `cognium-dev deadcode` / `reach` / `entries` / `depcalls` | same names, same flags |
+| `cognium-dev deadcode` / `reach` / `entries` / `depcalls` | same names, same flags; since 5.1, `-f json` of `deadcode` / `reach` / `depcalls` is the MCP tool's answer (`root` → `projectRoot`; see CHANGELOG 5.1.0) |
 | `cognium-dev recheck` | `cognium recheck` |
 | `cognium-dev list-passes [cat]` | `cognium passes [cat]` (`list-passes` is an alias in 5.x) |
 | `cognium-dev init` | `cognium init` |

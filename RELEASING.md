@@ -1,7 +1,10 @@
 # Releasing `@cognium/mcp-server`
 
-Publishing is done by hand, by a maintainer with npm access. Nothing in CI
-publishes.
+A release is a tag. Pushing `mcp-server-v<version>` starts the
+[Release workflow](.github/workflows/release.yml), which publishes to npm with
+provenance once a maintainer approves it. Nobody publishes from a laptop:
+`publishConfig.provenance` makes that fail, and the package's npm settings
+disallow token publishes once its trusted publisher is configured.
 
 ## Before
 
@@ -19,31 +22,27 @@ publishes.
 
 `npm run release:check` runs all of it locally: lint, the script tests, build,
 typecheck, the suite with coverage thresholds, the pin check, and the packed
-build against the release on npm. `npm publish` runs it too, through
-`prepublishOnly`, and stops if any part fails. A removed or renamed tool, or a
-changed schema, passes only when the version being released is a new major.
+build against the release on npm. A removed or renamed tool, or a changed
+schema, passes only when the version being released is a new major.
 
 ## Publish
 
-```bash
-npm ci
-npm run build
-cd packages/mcp-server
-npm publish
-```
-
-`prepublishOnly` runs `release:check`, so a publish that would break a promise
-in the README does not go out. Use `npm publish --dry-run` to see the result
-without publishing.
-
-## After
+Merge the version bump to `main`, then tag that commit:
 
 ```bash
 git tag mcp-server-v<version> <commit>
 git push origin mcp-server-v<version>
 ```
 
-Then check the published package the way a user gets it:
+The workflow's `verify` job checks the tag against `package.json`, runs
+`npm run release:check` and packs the tarball. Its `publish` job waits for
+approval of the `release` environment, then publishes that tarball through npm
+trusted publishing. A tag whose version differs from `package.json`, or a
+version already on npm, fails before anything is built.
+
+## After
+
+Check the published package the way a user gets it:
 
 ```bash
 node scripts/verify-install.mjs @cognium/mcp-server@<version> --same-tools-as @cognium/mcp-server@<previous>
@@ -51,6 +50,14 @@ node scripts/verify-install.mjs @cognium/mcp-server@<version> --same-tools-as @c
 
 The registry can take a minute to show a new version; a 404 right after
 publishing is not a failed publish.
+
+Then move the plugin to the new release in a pull request: set
+`@cognium/mcp-server@<version>` in `plugins/cognium-dev/.mcp.json` and
+`plugins/cognium-dev/mcp.json`, bump the plugin version in both
+`plugin.json` files and `.cursor-plugin/marketplace.json`, and add a plugin
+changelog entry. `npm run check:plugin-pin` fails if the two configs disagree
+or name a version this tree has not released. Plugin users stay on the
+previous release until that pull request merges.
 
 # Releasing `cognium` (the one CLI, `packages/cli`)
 

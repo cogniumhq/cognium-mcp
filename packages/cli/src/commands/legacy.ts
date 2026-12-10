@@ -35,6 +35,8 @@ interface Spec {
 }
 
 const GRAPH_COMMON: readonly Opt[] = [LANGUAGE, fmt('text|json; deadcode and reach also sarif'), OUTPUT];
+/** deadcode / reach / depcalls -f json print the MCP tool's answer; this is its `limit`. */
+const LIMIT: Opt = { flags: '--limit <n>', key: 'limit', help: 'with -f json: most items per list, as the MCP tool\'s limit [default: all]' };
 
 export const BASE_SPECS: readonly Spec[] = [
   {
@@ -45,9 +47,9 @@ export const BASE_SPECS: readonly Spec[] = [
       LANGUAGE, fmt('text|json|sarif'), OUTPUT, QUIET,
       { flags: '-v, --verbose', key: 'verbose', help: 'detailed output' },
       { flags: '--threads <n>', key: 'threads', help: 'parallel analysis threads [default: 4]' },
-      { flags: '--file-timeout-ms <n>', key: 'file-timeout-ms', help: 'skip a file whose analysis passes n ms [default: 0 = no limit]' },
+      { flags: '--file-timeout-ms <n>', key: 'file-timeout-ms', help: 'skip a file whose analysis passes n ms [default: 0 = no limit]. --file-timeout-ms and --cross-file-budget-ms are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.' },
       { flags: '--severity <level>', key: 'severity', help: 'one level = minimum; a list = exact match (low,medium,high,critical)' },
-      { flags: '--category <cats>', key: 'category', help: 'security,reliability,performance,maintainability,architecture' },
+      { flags: '--category <cats>', key: 'category', help: 'security,hardening,reliability,performance,maintainability,architecture' },
       { flags: '--exclude-cwe <cwes>', key: 'exclude-cwe', help: 'CWEs to leave out, e.g. CWE-330,CWE-327' },
       { flags: '--disable-pass <passes>', key: 'disable-pass', help: 'passes to turn off' },
       EXCLUDE_TESTS, PROFILE,
@@ -55,7 +57,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--no-project-profile', key: 'no-project-profile', help: 'turn project-profile detection off' },
       { flags: '--project-profile-explain', key: 'project-profile-explain', help: 'print detected profiles and their reasons, then exit' },
       { flags: '--include-speculative', key: 'include-speculative', help: 'also report speculative rules (heuristic findings with known false-positive modes, such as Flask IDOR, CWE-639)' },
-      { flags: '--cross-file-budget-ms <n>', key: 'cross-file-budget-ms', help: 'wall-time budget for the cross-file phase [default: 300000; 0 = unlimited]' },
+      { flags: '--cross-file-budget-ms <n>', key: 'cross-file-budget-ms', help: 'wall-time budget for the cross-file phase [default: 300000; 0 = unlimited]. --file-timeout-ms and --cross-file-budget-ms are wall-clock, so a scan with either one set can change between identical runs when the host is busy. Reproducible or CI-gated scans should leave both at 0.' },
       { flags: '--max-project-source-chars <n>', key: 'max-project-source-chars', help: 'cap the per-file phase by total source characters [default: scaled to the heap]' },
       { flags: '--fail-on-partial', key: 'fail-on-partial', help: 'exit 3 when a file was not analysed whole and nothing else failed the run' },
       { flags: '--allow-empty', key: 'allow-empty', help: 'nothing to scan exits 0 instead of 2' },
@@ -93,6 +95,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--verdicts <list>', key: 'verdicts', help: 'facts to list (live,may-be-live,dead) [default: dead,may-be-live]' },
       { flags: '--bound-registrations', key: 'bound-registrations', help: 'narrow a Class.forName site to the types its result is cast to' },
       { flags: '--exported-packages', key: 'exported-packages', help: 'Java: MANIFEST.MF Export-Package types are export entries' },
+      LIMIT,
       LOG_LEVEL,
     ],
   },
@@ -106,6 +109,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--root-kinds <kinds>', key: 'root-kinds', help: 'entry kinds that count as roots' },
       { flags: '--bound-registrations', key: 'bound-registrations', help: 'narrow a Class.forName site to the types its result is cast to' },
       { flags: '--exported-packages', key: 'exported-packages', help: 'Java: MANIFEST.MF Export-Package types are export entries' },
+      LIMIT,
       LOG_LEVEL,
     ],
   },
@@ -115,8 +119,8 @@ export const BASE_SPECS: readonly Spec[] = [
     description: 'the entry-point index (routes, listeners, mains, exports, …)',
     opts: [
       ...GRAPH_COMMON,
-      { flags: '--facts-arrow <dir>', key: 'facts-arrow', help: 'Java: also write the fact relations as Arrow IPC files into <dir>' },
-      { flags: '--facts-scheme <scheme>', key: 'facts-scheme', help: 'facts@1|facts@2 [default: facts@2]' },
+      { flags: '--facts-arrow <dir>', key: 'facts-arrow', help: 'Java, TypeScript, JavaScript: also write the fact relations as Arrow IPC files into <dir>' },
+      { flags: '--facts-scheme <scheme>', key: 'facts-scheme', help: 'facts@1 (Java only)|facts@2 [default: facts@2]' },
       { flags: '--exported-packages', key: 'exported-packages', help: 'Java: MANIFEST.MF Export-Package types are export entries' },
       LOG_LEVEL,
     ],
@@ -130,6 +134,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--artifact <g:a[:v]>', key: 'artifact', help: 'the Maven artifact' },
       { flags: '--jar <file>', key: 'jar', help: 'the resolved jar to read packages from' },
       { flags: '--maven-repo <dir>', key: 'maven-repo', help: 'local Maven repository [default: $MAVEN_REPO_LOCAL, else ~/.m2/repository]' },
+      LIMIT,
       LOG_LEVEL,
     ],
   },

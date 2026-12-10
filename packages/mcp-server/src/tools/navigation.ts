@@ -94,9 +94,7 @@ export const findCallersConfig = {
   description:
     // The first line answers "which question is this tool for?", because an
     // agent choosing between grep and a call graph is choosing between two
-    // tools that both look applicable. Measured on a paired bench, the tool
-    // was reached for on 1 of 12 runs where it was available and the question
-    // was exactly this one; this text is the cheapest thing to change.
+    // tools that both look applicable.
     'THE QUESTION THIS ANSWERS: "who calls this method?" — call this FIRST for that question, ' +
     'before grepping. A text search for a method name finds the name; this finds the calls, and ' +
     'says which ones it is sure of.\n\n' +
@@ -145,7 +143,7 @@ export const findCalleesConfig = {
   annotations: READ_ONLY_ANNOTATIONS,
 } as const;
 
-interface NavigationArgs {
+export interface NavigationArgs {
   project_root: string;
   symbol?: string;
   site?: { file: string; line: number; method_name: string };

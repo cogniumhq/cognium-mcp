@@ -58,6 +58,7 @@ import { writeJson } from './utils/json-stream.js';
 import { spinner, type Spinner } from './utils/spinner.js';
 import { SCAN_SKIPPED_DIRECTORIES, isScanSkippedDirectory, isStructureSkippedDirectory } from './utils/skip-dirs.js';
 import { colors } from './utils/colors.js';
+import { VALID_CATEGORIES, categoriesFromConfig, filterCategory, parseCategory, withHardeningCategory } from './hardening.js';
 import {
   computeDeadCode,
   computeEntries,
@@ -68,14 +69,13 @@ import {
   parseDeadCodeOptions,
   parseDepCallsOptions,
   computeDepCalls,
-  deadCodeJsonValue,
-  reachJsonValue,
   depCallsText,
   parseEntriesOptions,
   parseReachOptions,
   reachSarif,
   reachText,
 } from './graph-facts.js';
+import { deadCodeToolJson, depCallsToolJson, graphJsonLimit, reachToolJson } from './graph-one-answer.js';
 
 // =============================================================================
 // Configuration Types
@@ -1462,12 +1462,19 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
   }
 
   // Apply config-level severity/category defaults (CLI flags override)
-  if (!options.severity && config?.severity) {
-    // #1006: validate the config's value too, before any file is read.
-    options.severity = parseSeverity(config.severity);
-  }
-  if (!options.category && config?.categories?.length) {
-    options.category = config.categories.join(',');
+  try {
+    if (!options.severity && config?.severity) {
+      // #1006: validate the config's value too, before any file is read.
+      options.severity = parseSeverity(config.severity);
+    }
+    if (!options.category && config?.categories?.length) {
+      // A config that selects `security` keeps reporting the `hardening` findings (see hardening.ts).
+      options.category = categoriesFromConfig(config.categories).join(',');
+    }
+  } catch (e) {
+    // A bad value in the config is a usage error; stop the spinner so the process can exit.
+    spin?.stop();
+    throw e;
   }
 
   try {
@@ -1754,19 +1761,23 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
 
     // Filter by category if specified
     if (options.category) {
-      if (typeof options.category !== 'string') {
-        throw new Error('--category requires a value. Valid categories: security, reliability, performance, maintainability, architecture');
-      }
       const allowedCategories = options.category.split(',').map(c => c.trim().toLowerCase());
       for (const result of results) {
         result.vulnerabilities = result.vulnerabilities.filter(v =>
-          allowedCategories.includes(v.category.toLowerCase())
+          allowedCategories.includes(filterCategory(v.category, v.type))
         );
       }
-      // Cross-file taint paths are always security findings; exclude them when security isn't requested
-      if (crossFileData && !allowedCategories.includes('security')) {
-        crossFileData.taintPaths = [];
-        crossFileData.entryPathDropped = 0;
+      // Cross-file taint paths are security findings; the hardening ones (log injection,
+      // CRLF, ...) follow `hardening`, the others follow `security`.
+      if (crossFileData) {
+        crossFileData.taintPaths = crossFileData.taintPaths.filter(p =>
+          allowedCategories.includes(filterCategory('security', p.sink.type))
+        );
+        // The dropped-path count is not split by sink type and covers security findings of
+        // every kind, so keep the notice whenever `security` or `hardening` is requested.
+        if (!allowedCategories.includes('security') && !allowedCategories.includes('hardening')) {
+          crossFileData.entryPathDropped = 0;
+        }
       }
     }
 
@@ -1832,7 +1843,9 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
           ? `${scanned} of ${crossFileData.filesTotal ?? files.length} file(s) analysed`
           : `${scanned} file(s)`;
         if (securityCount > 0) {
-          writeStdout(colors.red(`Found ${securityCount} security finding(s) in ${scannedLabel}`) + '\n');
+          // Without `security` in `--category`, the findings that are reported are hardening ones.
+          const kind = options.category && !options.category.split(',').includes('security') ? 'hardening' : 'security';
+          writeStdout(colors.red(`Found ${securityCount} ${kind} finding(s) in ${scannedLabel}`) + '\n');
         }
         if (qualityCount > 0) {
           const label = securityCount > 0 ? 'Also found' : 'Found';
@@ -2108,14 +2121,15 @@ export const PASS_REGISTRY: PassInfo[] = [
   { rule_id: 'god-class', category: 'architecture', cwe: 'CWE-1060', severity: 'medium', description: 'Class with high WMC/low LCOM/high CBO' },
 ];
 
-function handleListPasses(filterCategory?: string): void {
-  const categories = ['security', 'reliability', 'performance', 'maintainability', 'architecture'];
-  const filtered = filterCategory
-    ? PASS_REGISTRY.filter(p => p.category === filterCategory.toLowerCase())
-    : PASS_REGISTRY;
+function handleListPasses(requested?: string): void {
+  const categories = VALID_CATEGORIES;
+  const registry = withHardeningCategory(PASS_REGISTRY);
+  const filtered = requested
+    ? registry.filter(p => p.category === requested.toLowerCase())
+    : registry;
 
   if (filtered.length === 0) {
-    console.log(colors.yellow(`No passes found for category: ${filterCategory}`));
+    console.log(colors.yellow(`No passes found for category: ${requested}`));
     console.log(`Valid categories: ${categories.join(', ')}`);
     return;
   }
@@ -2162,7 +2176,7 @@ async function handleInit(): Promise<void> {
     },
     suppressions: [],
     severity: 'low',
-    categories: ['security', 'reliability', 'performance', 'maintainability', 'architecture'],
+    categories: [...VALID_CATEGORIES],
   };
 
   const { writeFileSync } = await import('fs');
@@ -2659,26 +2673,40 @@ export async function runCommand(command: string | undefined, args: string[], op
       let payload: string | undefined;
       let json: unknown;
       let outputFile: string | undefined;
+      // deadcode / reach / depcalls -f json: the MCP tool's answer, byte for
+      // byte (5.1); text and SARIF stay on these formatters.
       if (command === 'deadcode') {
         const opts = parseDeadCodeOptions(options);
         outputFile = opts.output;
-        await initWasm(null);
-        const report = await computeDeadCode(target, opts);
-        if (opts.format === 'json') json = deadCodeJsonValue(report);
-        else payload = opts.format === 'sarif' ? deadCodeSarif(report) : deadCodeText(report);
+        const limit = graphJsonLimit(options, opts.format);
+        if (opts.format === 'json') {
+          payload = await deadCodeToolJson(target, opts, limit);
+        } else {
+          await initWasm(null);
+          const report = await computeDeadCode(target, opts);
+          payload = opts.format === 'sarif' ? deadCodeSarif(report) : deadCodeText(report);
+        }
       } else if (command === 'reach') {
         const opts = parseReachOptions(options);
         outputFile = opts.output;
-        await initWasm(null);
-        const report = await computeReach(target, opts);
-        if (opts.format === 'json') json = reachJsonValue(report);
-        else payload = opts.format === 'sarif' ? reachSarif(report) : reachText(report);
+        const limit = graphJsonLimit(options, opts.format);
+        if (opts.format === 'json') {
+          payload = await reachToolJson(target, opts, limit);
+        } else {
+          await initWasm(null);
+          const report = await computeReach(target, opts);
+          payload = opts.format === 'sarif' ? reachSarif(report) : reachText(report);
+        }
       } else if (command === 'depcalls') {
         const opts = parseDepCallsOptions(options);
         outputFile = opts.output;
-        await initWasm(null);
-        const report = await computeDepCalls(target, opts);
-        if (opts.format === 'json') json = report; else payload = depCallsText(report);
+        const limit = graphJsonLimit(options, opts.format);
+        if (opts.format === 'json') {
+          payload = await depCallsToolJson(target, opts, limit);
+        } else {
+          await initWasm(null);
+          payload = depCallsText(await computeDepCalls(target, opts));
+        }
       } else {
         const opts = parseEntriesOptions(options);
         outputFile = opts.output;
@@ -2737,7 +2765,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       threads: parseWholeNumber('threads', options.threads, 4, 1),
       fileTimeoutMs: parseWholeNumber('file-timeout-ms', options['file-timeout-ms'], 0, 0),
       severity: parseSeverity(options.severity),
-      category: (options.category) as string | undefined,
+      category: parseCategory(options.category),
       output: (options.output || options.o) as string | undefined,
       quiet: options.quiet === true || options.q === true,
       verbose: options.verbose === true || options.v === true,

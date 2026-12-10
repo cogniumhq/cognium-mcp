@@ -1,7 +1,7 @@
 {
   "name": "cognium-dev",
   "displayName": "Cognium SAST",
-  "version": "0.1.1",
+  "version": "0.1.3",
   "description": "Deterministic SAST for Cursor. Scan the workspace with circle-ir via MCP, explain taint findings, and propose sanitizer-backed defensive fixes. No API keys.",
   "author": {
     "name": "Cognium Labs",
