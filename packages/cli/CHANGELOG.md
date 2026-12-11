@@ -10,6 +10,20 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.1.3] - 2026-12-11
+
+Tested against `circle-ir` **4.26.3**, `@cognium/mcp-server` **1.1.3** and
+`@cognium/project-profile-detect` **1.1.3** (all exact, unchanged from 5.1.2),
+with the optional `circle-ir-ai` module **4.52.0**.
+
+No CLI changes: the code is 5.1.2's, from a branch off `cognium-v5.1.2`. The
+release pairs with `circle-ir-ai` 4.52.0, which carries the cognium-ai#724
+guard (cognium-ai #1438, released in #1442): an LLM-discovered source is
+judged on the line it cites, so `scan --llm` reports fewer critical and high
+findings from sources put on a non-HTTP line. That guard is the fix for the
+cognium 5.1.2 gate 100 reject. `circle-ir-ai` stays an optional peer
+(`>=4.39.0`); install 4.52.0 next to `cognium` for that fix.
+
 ## [5.1.2] - 2026-12-08
 
 Tested against `circle-ir` **4.26.3**, `@cognium/mcp-server` **1.1.3** and
