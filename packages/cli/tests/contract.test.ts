@@ -90,7 +90,7 @@ describe('output (contract §4.5)', () => {
   });
   it('JSON reports the version', () => {
     const j = JSON.parse(cognium(['scan', join(FIX, 'clean'), '-f', 'json', '-q']).stdout);
-    expect(j.version).toBe('5.1.2');
+    expect(j.version).toBe('5.2.0');
   });
 });
 
