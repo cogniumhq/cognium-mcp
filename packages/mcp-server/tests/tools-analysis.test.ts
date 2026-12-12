@@ -66,7 +66,7 @@ module.exports = { runCommand, runOther };
   );
 
   // Two route files, so the scan yields two findings sharing one rule_id
-  // (since circle-ir 4.27.0, \`orphan-module\`: the missing X-Frame-Options
+  // (since circle-ir 4.27.0, `orphan-module`: the missing X-Frame-Options
   // findings now collapse to one per project) — what find_similar needs to
   // have something to match. Both reach `exec` in runner.js, giving cross-file flows.
   for (const [name, route, fn, param] of [
