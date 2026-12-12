@@ -10,6 +10,17 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-11
+
+Tested against `circle-ir` **4.27.0**, `@cognium/mcp-server` **1.1.4** and
+`@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
+moves from 4.26.3 to 4.27.0, a new minor: an optional `circle-ir-ai` module
+built on 4.26 (4.52.0 and earlier) is refused at load; install the one built
+on 4.27. circle-ir 4.27.0 adds config-file secret findings and noisy-rule
+gates and fixes several false positives (see the circle-ir changelog), so
+scan results can differ. A minor release because of the `hardening` category
+and exit-code change below.
+
 ### Changed
 
 - `scan --category security` no longer reports the `hardening` rules, a new category for real checks that are not source-to-sink attacker flows: log injection (CWE-117), CRLF (CWE-113), external taint escape, trust boundary, cache poisoning, weak hash, crypto and random, insecure cookie, password handling (weak hash, encoding, plaintext storage, cleartext transport), sensitive data in logs, the framing headers (`missing-x-frame-options`, `x-frame-options-allow-from`, `missing-csp-frame-ancestors`, `xfo-csp-mismatch`), `cors-wildcard-origin`, `cors-http-origin`, `cache-no-vary` and the `html-*` rules. `--category security,hardening` reports them again, and `--category hardening` reports only them. The CSRF rules and `cors-reflected-origin` and `cors-null-origin` stay in `security`.

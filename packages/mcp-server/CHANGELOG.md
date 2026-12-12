@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-11
+
+Tested against `circle-ir` **4.27.0** (pin moved from 4.26.3). No tool, input
+or output schema changes. This is a new circle-ir **minor**: an optional tool
+module built against circle-ir 4.26 (for example `circle-ir-ai` 4.52.0) is
+refused at load by this release; use a module release built on 4.27.
+circle-ir 4.27.0 adds config-file secret scanning and noisy-rule gates and
+carries analysis fixes (JS/TS `open_redirect` allow-lists, Java ldap/xpath and
+`sendRedirect` guards, zod `safeParse` guards, `missing-guard-dom`), so scan
+results can differ; see the circle-ir changelog.
+
 ## [1.1.3] - 2026-12-08
 
 Tested against `circle-ir` **4.26.3** (pin moved from 4.26.1; same 4.26 minor,
