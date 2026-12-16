@@ -23,7 +23,7 @@ Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](h
 npx -y @cognium/mcp-server
 ```
 
-It speaks MCP over stdio and serves nineteen deterministic static-analysis tools
+It speaks MCP over stdio and serves eighteen deterministic static-analysis tools
 built on [`circle-ir`](https://www.npmjs.com/package/circle-ir): scan a project,
 list entry points and reachable sinks, trace taint paths, explain a finding,
 check a sanitizer. No API key, no network, no model.
@@ -42,7 +42,7 @@ Optional tool modules are loaded when they are installed next to the server.
 [`circle-ir-ai`](https://www.npmjs.com/package/circle-ir-ai) ships one,
 `circle-ir-ai/mcp`, which adds ten more tools. A module built against a
 different `circle-ir` minor is refused, on stderr and to the client (the
-server's capabilities and `instructions`), and the nineteen
+server's capabilities and `instructions`), and the eighteen
 built-in tools keep serving.
 
 Client configuration, the environment variables and the licence states are in

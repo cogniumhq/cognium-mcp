@@ -99,7 +99,6 @@ export {
   makeFindDeadCodeHandler,
   makeRemovalReachHandler,
   makeDiffStableIdsHandler,
-  makeEntryPointIndexHandler,
   DEFAULT_GRAPH_FACT_LIMIT,
   MAX_GRAPH_FACT_LIMIT,
   type GraphToolOptions,

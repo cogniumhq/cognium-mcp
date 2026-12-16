@@ -1,5 +1,5 @@
 /**
- * `diff_stable_ids` and `entry_point_index`.
+ * `diff_stable_ids`, and the entry-point index on `list_entry_points`.
  *
  * What is pinned here:
  *   - `diff_stable_ids` gives the engine's `ids@0.1` comparison of two trees
@@ -7,11 +7,12 @@
  *     changes with both sides, additions, removals, settled moves with their
  *     evidence, unchanged declarations counted only; a parse error on either
  *     side is named; refusals as `removal_reach`'s;
- *   - `entry_point_index` gives the engine's `entry-index@0.1` entries
- *     unchanged (routes with method and composed path), counted by kind and
- *     certainty, with the digest `find_dead_code` reports; `kinds` filters
- *     the list but not the counts or the digest;
- *   - through the server: both are listed, the SDK validates the output
+ *   - `list_entry_points` adds the engine's `entry-index@0.1` (`index`, with
+ *     `scheme` and the digest `find_dead_code` reports) and leaves every
+ *     field it had as it was; a scan route that is the same registration
+ *     gains `decl` and `certainty`; where no index can be built,
+ *     `indexUnavailable` says why;
+ *   - through the server: `diff_stable_ids` is listed, the SDK validates the output
  *     schema, and every root respects the allowed roots.
  */
 
@@ -23,12 +24,14 @@ import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { buildServer } from '../src/server.js';
 import {
   makeDiffStableIdsHandler,
-  makeEntryPointIndexHandler,
   makeFindDeadCodeHandler,
   engineIdentity,
   diffStableIdsInputShape,
-  entryPointIndexInputShape,
 } from '../src/tools/graph-facts.js';
+import { makeListEntryPointsHandler, listEntryPointsInputShape } from '../src/tools/list-entry-points.js';
+import { ProjectCache } from '../src/cache.js';
+import { floorEnablement } from '../src/enablement.js';
+import type { ToolContext } from '../src/tools/types.js';
 
 // Each call builds the engine's graph of one or two trees; allow for a busy machine.
 vi.setConfig({ testTimeout: 30_000 });
@@ -64,6 +67,8 @@ const SLUGIFY = [
 let tmp: string;
 let moveBase: string;
 let moveHead: string;
+let renameBase: string;
+let renameHead: string;
 let app: string;
 let broken: string;
 
@@ -82,6 +87,10 @@ beforeAll(() => {
     'src/strings.ts': SLUGIFY,
     'src/added.ts': 'export function fresh(): number {\n  return 1;\n}\n',
   });
+  renameBase = join(tmp, 'rename-base');
+  renameHead = join(tmp, 'rename-head');
+  write(renameBase, { 'src/text.ts': SLUGIFY });
+  write(renameHead, { 'src/text.ts': SLUGIFY.replace('slugify', 'toSlug') });
   app = join(tmp, 'app');
   write(app, {
     'package.json': JSON.stringify({ name: 'app', main: 'src/server.js', dependencies: { express: '^4.0.0' } }),
@@ -91,6 +100,8 @@ beforeAll(() => {
       'const api = express.Router();',
       "api.get('/users', function listUsers(req, res) { res.json([]); });",
       "api.post('/users', function createUser(req, res) { res.json({}); });",
+      "function health(req, res) { res.send('ok'); }",
+      "app.get('/health', health);",
       "app.use('/api', api);",
       'app.listen(3000);',
       'module.exports = app;',
@@ -139,7 +150,8 @@ describe('diff_stable_ids', () => {
     expect(out.changed).toHaveLength(1);
     expect(out.changed[0].id).toBe(out.changed[0].before.id);
     expect(out.changed[0].before.body_hash).not.toBe(out.changed[0].after.body_hash);
-    expect(out.summary).toEqual({ unchanged: 4, changed: 1, added: 0, removed: 1, moved: 0, moveCandidates: 0 });
+    expect(out.renamed).toEqual([]);
+    expect(out.summary).toEqual({ unchanged: 4, changed: 1, added: 0, removed: 1, moved: 0, renamed: 0, moveCandidates: 0 });
     expect(out.truncated).toBe(false);
     expect(out.partialFiles).toEqual({ base: [], head: [] });
     expect(out.scope.searched).toEqual({ baseFiles: 2, headFiles: 2, languages: ['typescript', 'javascript'] });
@@ -161,12 +173,25 @@ describe('diff_stable_ids', () => {
     expect(byName(out.added, 'src/added:fresh')).toBeTruthy();
     expect(byName(out.changed.map((c: any) => c.after), 'src/index:page')).toBeTruthy();
     expect(out.summary.moved).toBe(out.moved.length);
+    // A move under the same name is not a rename.
+    expect(out.renamed.find((m: any) => m.from.name === 'slugify')).toBeUndefined();
+  });
+
+  it('lists a rename in renamed[] as well as in moved[]', async () => {
+    const out = parse(await makeDiffStableIdsHandler()({ project_root: renameHead, baseline_root: renameBase }));
+    const pair = out.moved.find((m: any) => m.from.name === 'slugify');
+    expect(pair).toBeTruthy();
+    expect(['renamed', 'moved-renamed']).toContain(pair.relation);
+    expect(pair.to.name).toBe('toSlug');
+    expect(out.renamed).toContainEqual(pair);
+    expect(out.summary.renamed).toBe(out.renamed.length);
+    expect(out.renamed.every((m: any) => ['renamed', 'moved-renamed'].includes(m.relation))).toBe(true);
   });
 
   it('cuts every list at limit and says so; the summary counts everything', async () => {
     const out = parse(await makeDiffStableIdsHandler()({ project_root: moveHead, baseline_root: moveBase, limit: 1 }));
     expect(out.truncated).toBe(true);
-    for (const k of ['changed', 'added', 'removed', 'moved', 'moveCandidates']) expect(out[k].length).toBeLessThanOrEqual(1);
+    for (const k of ['changed', 'added', 'removed', 'moved', 'renamed', 'moveCandidates']) expect(out[k].length).toBeLessThanOrEqual(1);
     expect(out.summary.added).toBeGreaterThan(1);
   });
 
@@ -213,80 +238,118 @@ describe('diff_stable_ids', () => {
   });
 });
 
-describe('entry_point_index', () => {
-  it('lists the engine\'s entries with their digest, the same digest find_dead_code reports', async () => {
-    const out = parse(await makeEntryPointIndexHandler()({ project_root: base }));
+describe('list_entry_points: the entry-point index', () => {
+  const ctx = (): ToolContext => ({ cache: new ProjectCache(2), enablement: floorEnablement() });
+  const list = (args: Record<string, unknown>) => makeListEntryPointsHandler(ctx())(args as never) as Promise<Result>;
+
+  it('keeps its inputs as they were', () => {
+    expect(Object.keys(listEntryPointsInputShape).sort()).toEqual(['language', 'project_root']);
+  });
+
+  it('adds the engine\'s index with its scheme and the digest find_dead_code reports', async () => {
+    const out = parse(await list({ project_root: base }));
+    for (const k of ['projectRoot', 'cacheHit', 'totalEntryPoints', 'truncated', 'byFramework', 'byLanguage', 'byKind', 'entryPoints']) {
+      expect(out, k).toHaveProperty(k);
+    }
     expect(out.scheme).toBe('entry-index@0.1');
-    expect(out.ids).toBe('ids@0.1');
-    expect(out.language).toBe('typescript');
-    expect(out.engine).toEqual(engineIdentity());
-    expect(out.entries).toEqual([
-      expect.objectContaining({ kind: 'export', certainty: 'declared', file: 'src/index.ts', line: 3 }),
-    ]);
-    expect(out.summary).toEqual({ export: 1 });
-    expect(out.byCertainty).toEqual({ declared: 1, conventional: 0, inferred: 0 });
-    expect(out.totalEntries).toBe(1);
-    expect(out.truncated).toBe(false);
-    expect(out.unresolvedRegistrations).toEqual([]);
-    expect(out.partial).toEqual([]);
-    expect(out.partialFiles).toEqual([]);
+    expect(out.indexUnavailable).toBeUndefined();
     const dead = parse(await makeFindDeadCodeHandler()({ project_root: base }));
     expect(out.entryIndexDigest).toBe(dead.entryIndexDigest);
+    const idx = out.index;
+    expect(idx.language).toBe('typescript');
+    expect(idx.engine).toEqual(engineIdentity());
+    expect(idx.ids).toBe('ids@0.1');
+    expect(idx.entries).toEqual([
+      expect.objectContaining({ kind: 'export', certainty: 'declared', file: 'src/index.ts', line: 3, guards: [] }),
+    ]);
+    expect(idx.entries[0].decl).toBe(idx.entries[0].id);
+    expect(idx.entries[0].route).toBeUndefined();
+    expect(idx.summary).toEqual({ export: 1 });
+    expect(idx.byCertainty).toEqual({ declared: 1, conventional: 0, inferred: 0 });
+    expect(idx.totalEntries).toBe(1);
+    expect(idx.truncated).toBe(false);
+    expect(idx.unresolvedRegistrations).toEqual([]);
+    expect(idx.partial).toEqual([]);
+    expect(idx.partialFiles).toEqual([]);
     expect(Object.keys(out).at(-1)).toBe('provenance');
   });
 
-  it('gives routes with their method and the mounted path', async () => {
-    const out = parse(await makeEntryPointIndexHandler()({ project_root: app }));
-    const routes = out.entries.filter((e: any) => e.kind === 'route');
-    expect(routes.map((r: any) => `${r.method} ${r.path}`).sort()).toEqual(['GET /api/users', 'POST /api/users']);
+  it('gives routes as decl, route { method, path }, mounts and guards', async () => {
+    const out = parse(await list({ project_root: app }));
+    const routes = out.index.entries.filter((e: any) => e.kind === 'route');
+    expect(routes.map((r: any) => `${r.route.method} ${r.route.path}`).sort()).toEqual([
+      'GET /api/users',
+      'GET /health',
+      'POST /api/users',
+    ]);
     for (const r of routes) {
-      expect(typeof r.id).toBe('string');
+      expect(r.decl).toBe(r.id);
       expect(r.file).toBe('src/server.js');
-      expect(typeof r.evidence).toBe('string');
+      expect(r.guards).toEqual([]);
+      expect(r.mounts).toEqual(r.route.path.startsWith('/api') ? ['/api'] : []);
     }
-    expect(out.summary.route).toBe(2);
+    expect(out.index.summary.route).toBe(3);
   });
 
-  it('filters by kinds without changing the counts or the digest', async () => {
-    const all = parse(await makeEntryPointIndexHandler()({ project_root: app }));
-    const routes = parse(await makeEntryPointIndexHandler()({ project_root: app, kinds: ['route'] }));
-    expect(routes.entries.every((e: any) => e.kind === 'route')).toBe(true);
-    expect(routes.totalEntries).toBe(2);
-    expect(routes.summary).toEqual(all.summary);
-    expect(routes.entryIndexDigest).toBe(all.entryIndexDigest);
-    const cut = parse(await makeEntryPointIndexHandler()({ project_root: app, limit: 1 }));
-    expect(cut.entries).toHaveLength(1);
-    expect(cut.truncated).toBe(all.totalEntries > 1);
+  it('gives a scan route that is the same registration the index\'s decl and certainty', async () => {
+    const out = parse(await list({ project_root: app }));
+    const routes = out.index.entries.filter((e: any) => e.kind === 'route');
+    const scan = (method: string, route: string) =>
+      out.entryPoints.find((e: any) => e.registrar?.method === method && e.route === route);
+    // Inline handlers, and a named handler declared on another line than its registration.
+    for (const [method, route, path] of [['get', '/users', '/api/users'], ['post', '/users', '/api/users'], ['get', '/health', '/health']]) {
+      const s = scan(method, route);
+      const i = routes.find((r: any) => r.route.method === method.toUpperCase() && r.route.path === path);
+      expect(s, `${method} ${route}`).toBeTruthy();
+      expect(s.decl).toBe(i.decl);
+      expect(s.certainty).toBe(i.certainty);
+    }
+    // Middleware has no index entry, and nothing is added to it.
+    const mw = out.entryPoints.find((e: any) => e.kind === 'middleware');
+    expect(mw).toBeTruthy();
+    expect(mw.decl).toBeUndefined();
+  });
+
+  it('leaves every field it had as it was', async () => {
+    const out = parse(await list({ project_root: app }));
+    for (const e of out.entryPoints) {
+      expect(Object.keys(e).filter(k => !['decl', 'certainty'].includes(k)).sort()).toEqual(
+        ['file', 'framework', 'handlerLine', 'kind', 'language', 'method', 'registrar', 'route'],
+      );
+      expect(typeof e.route).toBe('string');
+    }
+    expect(out.totalEntryPoints).toBe(out.entryPoints.length);
   });
 
   it('reads Java, Python and Go trees in the same shape', async () => {
-    const java = parse(await makeEntryPointIndexHandler()({ project_root: resolve(fixtures, 'graph-facts-java', 'base') }));
-    expect(java.language).toBe('java');
-    const py = parse(await makeEntryPointIndexHandler()({ project_root: resolve(fixtures, 'graph-facts-python', 'base') }));
-    expect(py.language).toBe('python');
-    expect(py.entries.some((e: any) => e.kind === 'main')).toBe(true);
-    const go = parse(await makeEntryPointIndexHandler()({ project_root: resolve(fixtures, 'graph-facts-go', 'base') }));
-    expect(go.language).toBe('go');
-    expect(go.entries.some((e: any) => e.kind === 'main')).toBe(true);
+    for (const [lang, kind] of [['java', null], ['python', 'main'], ['go', 'main']] as const) {
+      const out = parse(await list({ project_root: resolve(fixtures, `graph-facts-${lang}`, 'base') }));
+      expect(out.index.language).toBe(lang);
+      expect(out.scheme).toBe('entry-index@0.1');
+      if (kind) expect(out.index.entries.some((e: any) => e.kind === kind)).toBe(true);
+    }
   });
 
   it('names a file that did not parse', async () => {
-    const out = parse(await makeEntryPointIndexHandler()({ project_root: broken }));
-    expect(out.partial).toEqual(['src/bad.ts']);
-    expect(out.partialFiles[0].file).toBe('src/bad.ts');
+    const out = parse(await list({ project_root: broken }));
+    expect(out.index.partial).toEqual(['src/bad.ts']);
+    expect(out.index.partialFiles[0].file).toBe('src/bad.ts');
   });
 
-  it('refuses an empty kinds, a missing root, and the Java-only host option on another language', async () => {
-    const empty = (await makeEntryPointIndexHandler()({ project_root: base, kinds: [] })) as Result;
-    expect(empty.content[0].text).toMatch(/kinds is empty/);
-    const missing = (await makeEntryPointIndexHandler()({ project_root: join(tmp, 'nope') })) as Result;
-    expect(missing.content[0].text).toMatch(/does not exist/);
-    const notJava = (await makeEntryPointIndexHandler({ exportedPackages: true })({ project_root: base })) as Result;
-    expect(notJava.content[0].text).toMatch(/Java trees only/);
-  });
-
-  it('takes project_root, language, kinds and limit', () => {
-    expect(Object.keys(entryPointIndexInputShape).sort()).toEqual(['kinds', 'language', 'limit', 'project_root']);
+  it('says why when no index can be built, and answers the rest as before', async () => {
+    const rust = parse(await list({ project_root: app, language: 'rust' }));
+    expect(rust.indexUnavailable).toMatch(/not rust/);
+    expect(rust.index).toBeUndefined();
+    expect(rust.scheme).toBeUndefined();
+    expect(rust.entryIndexDigest).toBeUndefined();
+    expect(rust.entryPoints).toEqual([]);
+    const none = parse(await list({ project_root: app, language: 'java' }));
+    expect(none.indexUnavailable).toMatch(/no Java files/);
+    const mixed = parse(await list({ project_root: resolve(fixtures, 'mixed') }));
+    expect(mixed.indexUnavailable).toMatch(/pass `language`/);
+    expect(mixed.entryPoints).toBeDefined();
+    const java = parse(await list({ project_root: resolve(fixtures, 'mixed'), language: 'java' }));
+    expect(java.index.language).toBe('java');
   });
 });
 
@@ -307,9 +370,10 @@ describe('through the server', () => {
     await client.close();
   });
 
-  it('lists both tools, read-only, with input and output schemas', async () => {
+  it('lists diff_stable_ids, read-only, with input and output schemas', async () => {
     const { tools } = await client.listTools();
-    for (const name of ['diff_stable_ids', 'entry_point_index']) {
+    expect(tools.find(x => x.name === 'entry_point_index')).toBeUndefined();
+    for (const name of ['diff_stable_ids']) {
       const t = tools.find(x => x.name === name);
       expect(t, name).toBeTruthy();
       expect(t!.inputSchema.type).toBe('object');
@@ -319,30 +383,27 @@ describe('through the server', () => {
     }
     const diff = tools.find(x => x.name === 'diff_stable_ids')!;
     expect(diff.inputSchema.required?.sort()).toEqual(['baseline_root', 'project_root']);
-    const index = tools.find(x => x.name === 'entry_point_index')!;
-    expect(index.inputSchema.required).toEqual(['project_root']);
   });
 
   it.each([
     ['diff_stable_ids', () => ({ project_root: moveHead, baseline_root: moveBase })],
-    ['entry_point_index', () => ({ project_root: app })],
+    ['list_entry_points', () => ({ project_root: app })],
   ])('%s returns structuredContent that passes its schema and equals its text', async (name, args) => {
     const r = (await client.callTool({ name, arguments: args() })) as Result;
     expect(r.isError, r.content[0]?.text).toBeFalsy();
     expect(r.structuredContent).toEqual(JSON.parse(r.content[0].text));
   });
 
-  it('read-only is true: neither tool writes or touches a file in the trees it reads', async () => {
+  it('read-only is true: neither diff_stable_ids nor list_entry_points writes or touches a file in the trees it reads', async () => {
     const before = snapshot(tmp);
     await client.callTool({ name: 'diff_stable_ids', arguments: { project_root: moveHead, baseline_root: moveBase } });
-    await client.callTool({ name: 'entry_point_index', arguments: { project_root: app } });
+    await client.callTool({ name: 'list_entry_points', arguments: { project_root: app } });
     expect(snapshot(tmp)).toEqual(before);
   });
 
   it.each([
     ['diff_stable_ids', () => ({ project_root: outside(), baseline_root: moveBase })],
     ['diff_stable_ids', () => ({ project_root: moveHead, baseline_root: outside() })],
-    ['entry_point_index', () => ({ project_root: outside() })],
   ])('%s refuses a root outside the allowed roots', async (name, args) => {
     const r = (await client.callTool({ name, arguments: args() })) as Result;
     expect(r.isError).toBe(true);

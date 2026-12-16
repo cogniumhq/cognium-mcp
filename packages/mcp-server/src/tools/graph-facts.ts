@@ -2,9 +2,9 @@
  * `find_dead_code` and `removal_reach` — the engine's graph facts over stable
  * ids (`dead-code@0.1` and
  * `removal-reach@0.1`) — and the two reads they rest on: `diff_stable_ids`
- * (two trees' `ids@0.1` declarations compared, moves paired) and
- * `entry_point_index` (the tree's `entry-index@0.1`, as `cognium entries`
- * prints it). Those two are described at their own section below.
+ * (two trees' `ids@0.1` declarations compared, moves paired) and the
+ * entry-point index (`entry-index@0.1`, as `cognium entries` prints it),
+ * which `list_entry_points` serves. Those two have their own sections below.
  *
  * Both read a TypeScript / JavaScript, Java, Python or Go tree, build the
  * engine's call graph with its entry-point index (`buildTsCallGraph`,
@@ -61,6 +61,7 @@ import {
   type EntryCertainty,
   type EntryKind,
   type ReachInput,
+  type PartialFile,
   type ReachPath,
   type RegistrationFile,
   type StableIdFile,
@@ -948,6 +949,11 @@ const stableDeclShape = z.looseObject({
 
 const partialFileShape = z.looseObject({ file: z.string() });
 
+const movePairShape = z.looseObject({ relation: z.string(), evidence: z.string(), from: stableDeclShape, to: stableDeclShape });
+
+/** The relations `renamed[]` lists: a new name, in the same place or not. */
+const RENAMED_RELATIONS: readonly string[] = ['renamed', 'moved-renamed'];
+
 export const diffStableIdsInputShape = {
   project_root: z.string().describe('Absolute path to the head tree (the pin under test).'),
   baseline_root: z.string().describe('Absolute path to the base tree (the pin before the change). Must not overlap the head.'),
@@ -967,14 +973,14 @@ export const diffStableIdsOutputShape = {
     added: z.number().int(),
     removed: z.number().int(),
     moved: z.number().int(),
+    renamed: z.number().int(),
     moveCandidates: z.number().int(),
   }),
   changed: z.array(z.object({ id: z.string(), before: stableDeclShape, after: stableDeclShape })),
   added: z.array(stableDeclShape),
   removed: z.array(stableDeclShape),
-  moved: z.array(
-    z.looseObject({ relation: z.string(), evidence: z.string(), from: stableDeclShape, to: stableDeclShape }),
-  ),
+  moved: z.array(movePairShape),
+  renamed: z.array(movePairShape),
   moveCandidates: z.array(
     z.looseObject({
       relation: z.string(),
@@ -1002,7 +1008,8 @@ export const diffStableIdsConfig = {
     'declarations by stable id (`ids@0.1`): `changed[]` (same declaration id, new body hash; `before` and ' +
     '`after`), `added[]`, `removed[]`, and `moved[]` — removals and additions the engine paired as `moved`, ' +
     '`renamed`, `moved-renamed` or `signature-changed`, with the evidence that settled each pair (`body-hash`, ' +
-    '`members`, `enclosing`, `qualified-name`). A pair the engine could not settle stays in `added[]` and ' +
+    '`members`, `enclosing`, `qualified-name`). `renamed[]` repeats the pairs of `moved[]` whose relation is ' +
+    '`renamed` or `moved-renamed`. A pair the engine could not settle stays in `added[]` and ' +
     '`removed[]` and is listed in `moveCandidates[]` as a hint only. Unchanged declarations are counted, not ' +
     'listed. `partialFiles` names the files that did not parse at either pin: their declarations may be missing ' +
     'from one side, so a removal or addition there may be a parse error, not a change. Reachability is ' +
@@ -1058,6 +1065,7 @@ export function makeDiffStableIdsHandler(opts: Pick<GraphToolOptions, 'maxFiles'
     const { diff, moves, candidates } = detectMoves(before, after);
     const limit = args.limit ?? DEFAULT_GRAPH_FACT_LIMIT;
     const changed = diff.body_changed.map(([b, a]) => ({ id: b.id, before: b, after: a }));
+    const renamed = moves.filter(m => RENAMED_RELATIONS.includes(m.relation));
     const lists = [changed, diff.added, diff.removed, moves, candidates];
     const partial = (files: StableIdFile[]) =>
       partialFileDetails(files.filter(f => f.partial).map(f => f.file), files);
@@ -1074,12 +1082,14 @@ export function makeDiffStableIdsHandler(opts: Pick<GraphToolOptions, 'maxFiles'
         added: diff.added.length,
         removed: diff.removed.length,
         moved: moves.length,
+        renamed: renamed.length,
         moveCandidates: candidates.length,
       },
       changed: changed.slice(0, limit),
       added: diff.added.slice(0, limit),
       removed: diff.removed.slice(0, limit),
       moved: moves.slice(0, limit),
+      renamed: renamed.slice(0, limit),
       moveCandidates: candidates.slice(0, limit),
       truncated: lists.some(l => l.length > limit),
       partialFiles,
@@ -1094,44 +1104,41 @@ export function makeDiffStableIdsHandler(opts: Pick<GraphToolOptions, 'maxFiles'
 }
 
 // ---------------------------------------------------------------------------
-// entry_point_index
+// The entry-point index, served on `list_entry_points` (C4 §11)
 
 /** Every entry kind the engine's index can hold (`entry-index@0.1`). */
-const INDEX_ENTRY_KINDS = [...ENTRY_KINDS, 'osgi-ds', 'extension-point'] as const satisfies readonly EntryKind[];
+export const INDEX_ENTRY_KINDS = [...ENTRY_KINDS, 'osgi-ds', 'extension-point'] as const satisfies readonly EntryKind[];
 
-export const entryPointIndexInputShape = {
-  project_root: z.string().describe('Absolute path to the project root (Java, Python, Go, or TypeScript / JavaScript).'),
-  language: languageShape,
-  kinds: z
-    .array(z.enum(INDEX_ENTRY_KINDS))
-    .min(1)
-    .optional()
-    .describe('Return only entries of these kinds. Default: every kind. `summary` and `entryIndexDigest` always cover every entry.'),
-  limit: limitShape,
-} as const;
+/** Most index entries returned by default, and at most; counts and the digest cover every entry. */
+export const DEFAULT_INDEX_LIMIT = DEFAULT_GRAPH_FACT_LIMIT;
 
-export const entryPointIndexOutputShape = {
-  projectRoot: z.string(),
+/**
+ * One index entry as served: the engine's entry unchanged, plus the C4 names
+ * for what it holds — `decl` (its `ids@0.1` declaration id, the engine's
+ * `id`), `route { method, path }` and `mounts` on a route, and `guards`.
+ */
+const indexEntryShape = z.looseObject({
+  id: z.string(),
+  decl: z.string(),
+  kind: z.string(),
+  certainty: z.string(),
+  file: z.string(),
+  line: z.number().int(),
+  route: z.object({ method: z.string().optional(), path: z.string().optional() }).optional(),
+  mounts: z.array(z.string()).optional(),
+  guards: z.array(z.unknown()),
+});
+
+/** `list_entry_points`' `index` object: the engine's entry-point index. */
+export const entryIndexShape = z.object({
   language: graphLanguageShape,
   engine: engineShape,
-  scheme: z.literal('entry-index@0.1'),
   ids: z.literal('ids@0.1'),
-  entryIndexDigest: z.string(),
   summary: z.record(z.string(), z.number().int()),
   byCertainty: z.object({ declared: z.number().int(), conventional: z.number().int(), inferred: z.number().int() }),
   totalEntries: z.number().int(),
   truncated: z.boolean(),
-  entries: z.array(
-    z.looseObject({
-      id: z.string(),
-      kind: z.string(),
-      certainty: z.string(),
-      file: z.string(),
-      line: z.number().int(),
-      method: z.string().optional(),
-      path: z.string().optional(),
-    }),
-  ),
+  entries: z.array(indexEntryShape),
   unresolvedRegistrations: z.array(z.looseObject({ reason: z.string(), evidence: z.string() })),
   partial: z.array(z.string()),
   partialFiles: z.array(partialFileShape),
@@ -1139,78 +1146,106 @@ export const entryPointIndexOutputShape = {
     searched: z.object({ files: z.number().int(), languages: z.array(z.string()) }),
     excluded: excludedShape,
   }),
-  provenance: z.string(),
-} as const;
+});
 
-export const entryPointIndexConfig = {
-  title: 'Entry-point index',
-  description:
-    'The engine\'s entry-point index (`entry-index@0.1`) for a Java, Python, Go or TypeScript / JavaScript ' +
-    'project: every declaration the program\'s environment runs — `route` (with `method` and the full `path`, ' +
-    'mounts composed), `listener`, `scheduled`, `main`, `export`, `bean`, `reflection`, `lifecycle`, `test`, ' +
-    '`osgi-ds`, `extension-point` — each keyed by its stable declaration id (`ids@0.1`) with its `certainty` ' +
-    '(`declared`, `conventional`, `inferred`), place and evidence. The same index `find_dead_code` and ' +
-    '`removal_reach` start from, and the same answer as `cognium entries -f json`; `entryIndexDigest` matches ' +
-    'theirs. `unresolvedRegistrations` lists registrations the engine saw but could not tie to a declaration. ' +
-    'Unlike `list_entry_points` (handlers found by the taint scan, grouped by framework), entries here are ' +
-    'declarations by stable id.',
-  inputSchema: entryPointIndexInputShape,
-  outputSchema: entryPointIndexOutputShape,
-  annotations: READ_ONLY_ANNOTATIONS,
-} as const;
+export type IndexEntry = ReachInput['entries'][number] & {
+  decl: string;
+  route?: { method?: string; path?: string };
+  mounts?: string[];
+  guards: unknown[];
+  [k: string]: unknown;
+};
 
-export function makeEntryPointIndexHandler(opts: Pick<GraphToolOptions, 'maxFiles' | 'exportedPackages'> = {}) {
-  const maxFiles = opts.maxFiles ?? MAX_GRAPH_FILES;
-  return async (args: {
-    project_root: string;
-    language?: LanguageInput;
-    kinds?: EntryKind[];
-    limit?: number;
-  }): Promise<ToolResult> => {
-    const bad = checkRoot(args.project_root, 'project_root');
-    if (bad) return errorResult(bad);
-    if (args.kinds?.length === 0) return errorResult('kinds is empty: pass at least one entry kind, or leave it out');
-    await ensureAnalyzer();
-    const root = resolve(args.project_root);
-    const picked = pickLanguage([{ name: 'project_root', root }], args.language);
-    if ('error' in picked) return errorResult(picked.error);
-    const notJava = javaOnly(opts, picked.language);
-    if (notJava) return errorResult(notJava);
-    let built;
-    try {
-      built = await buildGraph(root, picked.language, maxFiles, { exportedPackages: opts.exportedPackages });
-    } catch (err) {
-      if (err instanceof TooManyFiles) return errorResult(err.message);
-      throw err;
-    }
-    const { graph, files } = built;
-    // As `cognium entries` computes it: the engine's entries in its order,
-    // counted by kind, digested whole.
-    const summary: Record<string, number> = {};
-    for (const e of graph.entries) summary[e.kind] = (summary[e.kind] ?? 0) + 1;
-    const byCertainty = Object.fromEntries(
-      CERTAINTIES.map(c => [c, graph.entries.filter(e => e.certainty === c).length]),
-    ) as Record<EntryCertainty, number>;
-    const wanted = args.kinds ? new Set<string>(args.kinds) : null;
-    const entries = wanted ? graph.entries.filter(e => wanted.has(e.kind)) : graph.entries;
-    const limit = args.limit ?? DEFAULT_GRAPH_FACT_LIMIT;
-    const payload = {
-      projectRoot: root,
+export interface EntryIndex {
+  scheme: 'entry-index@0.1';
+  entryIndexDigest: string;
+  /** The shape `entryIndexShape` declares. */
+  index: {
+    language: GraphLanguage;
+    engine: { package: 'circle-ir'; version: string };
+    ids: 'ids@0.1';
+    summary: Record<string, number>;
+    byCertainty: Record<EntryCertainty, number>;
+    totalEntries: number;
+    truncated: boolean;
+    entries: IndexEntry[];
+    unresolvedRegistrations: unknown[];
+    partial: string[];
+    partialFiles: PartialFile[];
+    scope: { searched: { files: number; languages: string[] }; excluded: { pattern: string; reason: string }[] };
+  };
+  /** Every entry, before `kinds` and `limit`: for joining onto other lists. */
+  all: IndexEntry[];
+}
+
+/** The engine keeps no guards on an entry yet; the field is there so a reader can rely on it. */
+function asIndexEntry(e: ReachInput['entries'][number]): IndexEntry {
+  const x = e as ReachInput['entries'][number] & { mounts?: string[] };
+  return {
+    ...e,
+    decl: e.id,
+    ...(e.kind === 'route'
+      ? { route: { ...(e.method ? { method: e.method } : {}), ...(e.path ? { path: e.path } : {}) }, mounts: x.mounts ?? [] }
+      : {}),
+    guards: [],
+  };
+}
+
+/**
+ * The engine's entry-point index for one tree, computed as `cognium entries`
+ * computes it (the same builders and inputs as `find_dead_code`): entries in
+ * the engine's order, counted by kind and certainty, digested whole. `kinds`
+ * and `limit` cut `index.entries` only. Refused (`{ error }`) for a language
+ * the graph builders do not cover, a tree with more than one family and no
+ * `language`, or a tree too large to read whole.
+ */
+export async function entryIndex(
+  root: string,
+  opts: { language?: string; kinds?: readonly string[]; limit?: number; maxFiles?: number; exportedPackages?: boolean } = {},
+): Promise<EntryIndex | { error: string }> {
+  const asked = opts.language;
+  if (asked !== undefined && !['typescript', 'javascript', 'java', 'python', 'go'].includes(asked)) {
+    return { error: `the entry-point index covers Java, TypeScript, JavaScript, Python and Go, not ${asked}` };
+  }
+  await ensureAnalyzer();
+  const picked = pickLanguage([{ name: 'project_root', root }], asked as LanguageInput | undefined);
+  if ('error' in picked) return picked;
+  const notJava = javaOnly({ exportedPackages: opts.exportedPackages }, picked.language);
+  if (notJava) return { error: notJava };
+  let built;
+  try {
+    built = await buildGraph(root, picked.language, opts.maxFiles ?? MAX_GRAPH_FILES, { exportedPackages: opts.exportedPackages });
+  } catch (err) {
+    if (err instanceof TooManyFiles) return { error: err.message };
+    throw err;
+  }
+  const { graph, files } = built;
+  const summary: Record<string, number> = {};
+  for (const e of graph.entries) summary[e.kind] = (summary[e.kind] ?? 0) + 1;
+  const byCertainty = Object.fromEntries(
+    CERTAINTIES.map(c => [c, graph.entries.filter(e => e.certainty === c).length]),
+  ) as Record<EntryCertainty, number>;
+  const all = graph.entries.map(asIndexEntry);
+  const wanted = opts.kinds ? new Set<string>(opts.kinds) : null;
+  const entries = wanted ? all.filter(e => wanted.has(e.kind)) : all;
+  const limit = opts.limit ?? DEFAULT_INDEX_LIMIT;
+  return {
+    scheme: 'entry-index@0.1',
+    entryIndexDigest: entryIndexDigest(graph.entries),
+    index: {
       language: picked.language,
       engine: engineIdentity(),
-      scheme: 'entry-index@0.1' as const,
-      ids: 'ids@0.1' as const,
-      entryIndexDigest: entryIndexDigest(graph.entries),
+      ids: 'ids@0.1',
       summary,
       byCertainty,
       totalEntries: entries.length,
       truncated: entries.length > limit,
       entries: entries.slice(0, limit),
-      unresolvedRegistrations: graph.unresolvedRegistrations ?? [],
+      unresolvedRegistrations: [...(graph.unresolvedRegistrations ?? [])],
       partial: [...graph.partial],
       partialFiles: partialFileDetails(graph.partial, graph.files),
       scope: { searched: { files, languages: [...FAMILY_LANGUAGES[picked.language]] }, excluded: excluded() },
-    };
-    return textResult(payload, { ...payload, provenance: DETERMINISTIC });
+    },
+    all,
   };
 }

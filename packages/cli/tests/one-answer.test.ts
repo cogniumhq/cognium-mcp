@@ -119,18 +119,28 @@ describe('one answer', () => {
       ['java', () => java],
       ['python', () => join(SERVER_FIX, 'graph-facts-python', 'base')],
       ['go', () => join(SERVER_FIX, 'graph-facts-go', 'base')],
-    ])('entries -f json gives the entry_point_index answer (%s)', async (language, root) => {
+    ])('entries -f json gives the index list_entry_points serves (%s)', async (language, root) => {
       const cli = cognium(['entries', root(), '-f', 'json']);
       expect(cli.code, cli.stderr).toBe(0);
-      const c = JSON.parse(cli.stdout) as Record<string, unknown>;
-      const mcp = await callServerTool('entry_point_index', { project_root: root() });
+      const c = JSON.parse(cli.stdout) as Record<string, unknown> & { entries: Array<Record<string, unknown>> };
+      const mcp = await callServerTool('list_entry_points', { project_root: root() });
       expect(mcp.isError, mcp.text).toBe(false);
-      const m = mcp.structured as Record<string, unknown>;
+      const m = mcp.structured as Record<string, unknown> & { index: Record<string, unknown> & { entries: Array<Record<string, unknown>> } };
       expect(m.projectRoot).toBe(c.root);
-      expect(m.language).toBe(language);
-      for (const k of ['language', 'engine', 'entryIndexDigest', 'entries', 'unresolvedRegistrations', 'partial', 'partialFiles', 'summary']) {
-        expect(m[k], k).toEqual(c[k]);
+      expect(m.scheme).toBe('entry-index@0.1');
+      expect(m.entryIndexDigest).toBe(c.entryIndexDigest);
+      expect(m.index.language).toBe(language);
+      for (const k of ['language', 'engine', 'unresolvedRegistrations', 'partial', 'partialFiles', 'summary']) {
+        expect(m.index[k], k).toEqual(c[k]);
       }
+      // The index's entries are the engine's, plus the C4 names: decl, route, mounts (on a route), guards.
+      const engineOnly = m.index.entries.map((e) => {
+        const { decl, route: _r, guards: _g, ...rest } = e;
+        expect(decl).toBe(e.id);
+        if (e.kind === 'route' && Array.isArray(rest.mounts) && rest.mounts.length === 0) delete rest.mounts;
+        return rest;
+      });
+      expect(engineOnly).toEqual(c.entries);
     });
 
     it('--limit is refused outside -f json', () => {

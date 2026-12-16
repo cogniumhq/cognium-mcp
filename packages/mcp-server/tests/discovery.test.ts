@@ -63,7 +63,7 @@ describe('createServer', () => {
     const names = Object.keys(
       (server as unknown as { _registeredTools?: Record<string, unknown> })._registeredTools ?? {},
     );
-    expect(names).toHaveLength(19);
+    expect(names).toHaveLength(18);
     expect(discovery.enablement.state).toBe('floor');
   });
 
