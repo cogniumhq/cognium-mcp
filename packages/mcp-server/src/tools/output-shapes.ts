@@ -14,6 +14,7 @@
  */
 
 import { z } from 'zod';
+import { entryIndexShape } from './graph-facts.js';
 
 const obj = z.looseObject({});
 const objs = z.array(obj);
@@ -65,6 +66,10 @@ export const listEntryPointsOutputShape = {
   byLanguage: counts,
   byKind: counts,
   entryPoints: objs,
+  scheme: z.literal('entry-index@0.1').optional(),
+  entryIndexDigest: z.string().optional(),
+  index: entryIndexShape.optional(),
+  indexUnavailable: z.string().optional(),
   provenance,
 } as const;
 

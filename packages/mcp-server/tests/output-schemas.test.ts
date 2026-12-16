@@ -75,6 +75,8 @@ describe('outputSchema on every tool', () => {
     ['analyze_dependencies', () => ({ project_root: mavenRoot })],
     ['find_dead_code', () => ({ project_root: graphBase })],
     ['removal_reach', () => ({ project_root: graphHead, baseline_root: graphBase })],
+    ['diff_stable_ids', () => ({ project_root: graphHead, baseline_root: graphBase })],
+    ['list_entry_points', () => ({ project_root: graphBase })],
   ];
 
   // Called in a test of their own below or in their own suite, through the
