@@ -114,6 +114,25 @@ describe('one answer', () => {
       expect(cli.stderr).toContain(mcp.text.replace(/^Error: /, ''));
     });
 
+    it.each([
+      ['typescript', () => head],
+      ['java', () => java],
+      ['python', () => join(SERVER_FIX, 'graph-facts-python', 'base')],
+      ['go', () => join(SERVER_FIX, 'graph-facts-go', 'base')],
+    ])('entries -f json gives the entry_point_index answer (%s)', async (language, root) => {
+      const cli = cognium(['entries', root(), '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(0);
+      const c = JSON.parse(cli.stdout) as Record<string, unknown>;
+      const mcp = await callServerTool('entry_point_index', { project_root: root() });
+      expect(mcp.isError, mcp.text).toBe(false);
+      const m = mcp.structured as Record<string, unknown>;
+      expect(m.projectRoot).toBe(c.root);
+      expect(m.language).toBe(language);
+      for (const k of ['language', 'engine', 'entryIndexDigest', 'entries', 'unresolvedRegistrations', 'partial', 'partialFiles', 'summary']) {
+        expect(m[k], k).toEqual(c[k]);
+      }
+    });
+
     it('--limit is refused outside -f json', () => {
       expect(cognium(['deadcode', head, '--limit', '5']).code).toBe(2);
       expect(cognium(['deadcode', head, '-f', 'json', '--limit', '0']).code).toBe(2);

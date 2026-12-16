@@ -110,6 +110,8 @@ The [cognium-dev plugin](../../plugins/cognium-dev) starts this same command for
 | `dependency_calls` | For a Maven dependency bump: every call into the artifact, the tests that reach each one, and the sites that cannot be ruled in or out. Java. Computed by `@cognium/code-facts` 0.1.0, installed with the server. |
 | `find_dead_code` | Per declaration, the engine's `dead-code@0.1` fact (`live`, `may-be-live` with reasons, or `dead`, with the paths from an entry and the first test that reaches it), and a `decision` under the rule "no inferred edge decides", against the roots listed in `entrySet`. TypeScript, JavaScript, Java, Python, Go. |
 | `removal_reach` | For two checked-out trees, every removed declaration with what reached it at the base (`removal-reach@0.1`; moves and renames listed apart), each with the same `decision`, and `allUnreachable` over the change. TypeScript, JavaScript, Java, Python, Go. |
+| `diff_stable_ids` | For two checked-out trees, every declaration by stable id (`ids@0.1`) whose body changed, that was added or removed, or that moved or was renamed (with the evidence that paired it). TypeScript, JavaScript, Java, Python, Go. |
+| `entry_point_index` | The engine's entry-point index (`entry-index@0.1`): routes with method and full path, listeners, mains, exports and the other entry kinds, each by stable declaration id with its certainty; the index `find_dead_code` starts from and `cognium entries` prints. TypeScript, JavaScript, Java, Python, Go. |
 | `analyze_dependencies` | Known advisories in a project's resolved dependencies (Maven, Gradle; npm, pnpm, Yarn), matched against the OSV advisory snapshot you supply per ecosystem; with `baseline_root`, what a change removed and added. See below. |
 | `refresh` | Manually invalidate the cache for one project or every project. |
 
@@ -242,6 +244,34 @@ The tools refuse these with one line:
 - two roots that are the same directory or overlap;
 - a tree of 50,000 files or more, since an answer over part of a tree could
   call live code dead.
+
+## Stable-id diff and the entry-point index
+
+`diff_stable_ids` takes `project_root` (the head) and `baseline_root` (the
+base), `language` and `limit`, as `removal_reach` does. It compares the two
+trees' declarations by stable id (`ids@0.1`, the engine's `diffStableIds`) and
+pairs moves and renames (`detectMoves`):
+
+- `changed[]`: the same declaration id with a new body hash, `before` and
+  `after`;
+- `added[]` and `removed[]`: what is left once moves are paired;
+- `moved[]`: settled pairs, `relation` one of `moved`, `renamed`,
+  `moved-renamed`, `signature-changed`, with the `evidence` that settled it;
+- `moveCandidates[]`: pairs the engine would not settle, a hint only (both
+  sides stay in `added[]` and `removed[]`);
+- `summary`: every count, unchanged declarations included;
+- `partialFiles`: files that did not parse, per side. A declaration under a
+  parse error can be missing from that side.
+
+`entry_point_index` takes `project_root`, `language`, `kinds` (a filter on the
+list) and `limit`. It returns the engine's entries unchanged, each with its
+declaration `id`, `kind`, `certainty`, `file`, `line` and `evidence`, plus
+`method`, `path` and `mounts` for routes. `summary` (by kind), `byCertainty` and
+`entryIndexDigest` always cover the whole index, so the digest is the one
+`find_dead_code` and `removal_reach` report. The answer is the one
+`cognium entries -f json` prints, under the server's envelope (`projectRoot`
+for `root`). `list_entry_points` stays as it is: it lists the handlers the
+taint scan registers, grouped by framework.
 
 ## Reading a navigation answer
 
@@ -416,7 +446,7 @@ built-in table and the answer's `note` says so. Add the repository to
 
 ## Optional tool modules
 
-The seventeen tools above are always present. A separate package may add more by
+The nineteen tools above are always present. A separate package may add more by
 exporting a `ToolModule`:
 
 ```ts
@@ -443,7 +473,7 @@ what is looked for, or to `none` to look for nothing.
 
 **The server comes up either way.** A module that is absent, broken, wrongly
 shaped or built against a different `circle-ir` minor is refused on one line of
-stderr, and the seventeen built-in tools serve as normal.
+stderr, and the nineteen built-in tools serve as normal.
 
 A refusal is also visible to the MCP client, on both protocol eras (the
 `initialize` result and `server/discover`):
@@ -484,7 +514,7 @@ decides what is *listed*, and the terms carry the grant.
 ## What a response and a tool tell you
 
 - **`provenance`** is the last field of every successful response:
-  `"deterministic"` for all seventeen built-in tools. A tool from an optional module
+  `"deterministic"` for all nineteen built-in tools. A tool from an optional module
   that used a model says `llm: <model>`.
 - **`outputSchema` and `structuredContent`.** Every built-in tool declares an
   `outputSchema` in `tools/list`, and every successful response carries
@@ -492,8 +522,8 @@ decides what is *listed*, and the terms carry the grant.
   schema pins the top-level envelope; nested engine objects are open, so the
   engine may add a field inside them in a minor. An `isError` result carries
   text only.
-- **Annotations** are declared on every tool in `tools/list`. Sixteen of the
-  seventeen are `readOnlyHint: true`; none reaches the network
+- **Annotations** are declared on every tool in `tools/list`. Eighteen of the
+  nineteen are `readOnlyHint: true`; none reaches the network
   (`openWorldHint: false`) or deletes anything (`destructiveHint: false`).
   `refresh` is not read-only: it writes no file, but it clears the server's
   in-memory cache.

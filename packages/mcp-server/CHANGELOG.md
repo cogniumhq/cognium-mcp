@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`diff_stable_ids`**: two checked-out trees compared by stable declaration
+  id (`ids@0.1`), through circle-ir's `diffStableIds` with `detectMoves`:
+  `changed[]` (body hash, `before` and `after`), `added[]`, `removed[]`,
+  `moved[]` (`moved`, `renamed`, `moved-renamed`, `signature-changed`, with
+  evidence), `moveCandidates[]`, a `summary` of every count, and `partialFiles`
+  per side. Same inputs as `removal_reach` but `root_kinds`. TypeScript,
+  JavaScript, Java, Python, Go. With an `outputSchema`; read-only.
+- **`entry_point_index`**: the engine's entry-point index (`entry-index@0.1`)
+  as `cognium entries -f json` gives it: every entry by declaration id with
+  kind, certainty, place, evidence, and method, path and mounts for routes;
+  `summary` by kind, `byCertainty`, `entryIndexDigest` (the digest
+  `find_dead_code` reports), `unresolvedRegistrations`, `partialFiles`.
+  Inputs `project_root`, `language`, `kinds`, `limit`. With an `outputSchema`;
+  read-only.
+
+Two new tools; no existing tool, input or output schema changes.
+
 ## [1.1.4] - 2026-12-11
 
 Tested against `circle-ir` **4.27.0** (pin moved from 4.26.3). No tool, input

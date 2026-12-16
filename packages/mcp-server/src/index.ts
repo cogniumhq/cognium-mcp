@@ -98,6 +98,8 @@ export { type ToolContext, type ToolResult } from './tools/types.js';
 export {
   makeFindDeadCodeHandler,
   makeRemovalReachHandler,
+  makeDiffStableIdsHandler,
+  makeEntryPointIndexHandler,
   DEFAULT_GRAPH_FACT_LIMIT,
   MAX_GRAPH_FACT_LIMIT,
   type GraphToolOptions,

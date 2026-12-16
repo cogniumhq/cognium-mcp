@@ -59,6 +59,10 @@ import {
   makeFindDeadCodeHandler,
   removalReachConfig,
   makeRemovalReachHandler,
+  diffStableIdsConfig,
+  makeDiffStableIdsHandler,
+  entryPointIndexConfig,
+  makeEntryPointIndexHandler,
 } from './tools/graph-facts.js';
 import {
   findCallersConfig,
@@ -267,6 +271,8 @@ export function buildServer(opts: BuildServerOptions = {}): McpServer {
   server.registerTool('dependency_calls', dependencyCallsConfig, makeDependencyCallsHandler(ctx) as never);
   server.registerTool('find_dead_code', findDeadCodeConfig, makeFindDeadCodeHandler() as never);
   server.registerTool('removal_reach', removalReachConfig, makeRemovalReachHandler() as never);
+  server.registerTool('diff_stable_ids', diffStableIdsConfig, makeDiffStableIdsHandler() as never);
+  server.registerTool('entry_point_index', entryPointIndexConfig, makeEntryPointIndexHandler() as never);
   server.registerTool('analyze_dependencies', analyzeDependenciesConfig, makeAnalyzeDependenciesHandler(SNAPSHOTS) as never);
   server.registerTool('refresh', refreshConfig, makeRefreshHandler(ctx) as never);
 
