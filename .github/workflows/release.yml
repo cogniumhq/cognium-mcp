@@ -152,3 +152,39 @@ jobs:
       - name: Publish with provenance
         working-directory: ${{ runner.temp }}/package
         run: npm publish "./$TARBALL" --provenance --access public --tag "$DIST_TAG"
+
+  registry:
+    name: publish to the MCP Registry
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Lists the release in the official MCP Registry (registry.modelcontextprotocol.io)
+    # as io.github.cogniumhq/cognium. The registry checks that the npm tarball's
+    # package.json carries the same `mcpName`, so this runs after npm publish.
+    # Authenticates with GitHub OIDC; no secret is stored.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar xz mcp-publisher
+
+      - name: Set the release version in server.json
+        working-directory: packages/mcp-server
+        run: |
+          jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' server.json > server.tmp
+          mv server.tmp server.json
+
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        working-directory: packages/mcp-server
+        run: ../../mcp-publisher publish
