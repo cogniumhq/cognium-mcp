@@ -9,7 +9,7 @@
  *
  * Typing rule: a field the tool always sets is required; a field it sets on
  * some answers only is optional. Nested engine objects are passthrough
- * objects: their shape is the engine's, documented in C4 and the engine's
+ * objects: their shape is the engine's, documented in the engine's
  * own schemes, and may gain fields in a minor.
  */
 

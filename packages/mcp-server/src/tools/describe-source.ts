@@ -20,15 +20,15 @@ import { loadSourceCatalog } from '../resources/catalogs.js';
  * Advertised names that are not catalog categories. Each one is the
  * same category as the catalog name it maps to.
  */
-const SOURCE_TYPE_ALIASES: Readonly<Record<string, string>> = {
-  db_result: 'db_input',
-  env: 'env_input',
-  file: 'file_input',
-};
+const SOURCE_TYPE_ALIASES: ReadonlyMap<string, string> = new Map([
+  ['db_result', 'db_input'],
+  ['env', 'env_input'],
+  ['file', 'file_input'],
+]);
 
 /** Catalog category for `source_type`, or the argument when it is already one. */
 function resolveSourceType(sourceType: string): string {
-  return SOURCE_TYPE_ALIASES[sourceType] ?? sourceType;
+  return SOURCE_TYPE_ALIASES.get(sourceType) ?? sourceType;
 }
 
 export const describeSourceInputShape = {

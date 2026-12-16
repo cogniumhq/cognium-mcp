@@ -82,7 +82,7 @@ export async function loadCommandModules(opts: LoadCommandModulesOptions = {}): 
       if (code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND' || code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
         // Not installed (or an older circle-ir-ai with no ./cli export): the floor is a supported way to run.
         if (code === 'ERR_PACKAGE_PATH_NOT_EXPORTED') {
-          refusals.push({ specifier, reason: `the installed package has no ${specifier} entry (a circle-ir-ai older than the one-CLI module)` });
+          refusals.push({ specifier, reason: `the installed package has no ${specifier} entry (a circle-ir-ai release older than this CLI's module interface)` });
         }
         continue;
       }

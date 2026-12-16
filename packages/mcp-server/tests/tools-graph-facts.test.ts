@@ -1,5 +1,5 @@
 /**
- * `find_dead_code` and `removal_reach` (C4 0.3.0 §11, `language` from 0.4.0).
+ * `find_dead_code` and `removal_reach`.
  *
  * What is pinned here:
  *   - the engine's `dead-code@0.1` / `removal-reach@0.1` answer is passed

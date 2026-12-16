@@ -2,11 +2,11 @@
 /**
  * The publish gate: the checks a release may not go out without.
  *
- * Publishing here is done by hand, so "required" cannot mean a GitHub setting
- * alone — a maintainer with npm access and a shell can publish whatever CI
- * thinks. The list therefore lives in code, on the path `npm publish` actually
- * takes (`prepublishOnly` → `release:check` → here), and CI runs the same
- * list so a pull request shows the same answer.
+ * "Required" cannot mean a GitHub setting alone, so the list lives in code,
+ * on every path to npm: the release workflow runs it (`release:check` → here)
+ * before it packs the tarball it publishes, `prepublishOnly` runs it for a
+ * publish from a shell, and CI runs the same list so a pull request shows the
+ * same answer.
  *
  * Two things it does that running the suite does not:
  *

@@ -1,5 +1,5 @@
 /**
- * One answer between the CLI and the MCP server (one-CLI plan, spec A3).
+ * One answer between the CLI and the MCP server.
  *
  * `deadcode`, `reach` and `depcalls` with `-f json`, and `callers` /
  * `callees`, print what the server's own tool handler returns, the JSON text

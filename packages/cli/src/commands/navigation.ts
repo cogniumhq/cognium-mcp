@@ -1,5 +1,5 @@
 /**
- * `callers` and `callees` (5.1, one-CLI OC7): who calls a method, and what a
+ * `callers` and `callees` (5.1): who calls a method, and what a
  * method calls, as the MCP tools `find_callers` / `find_callees` answer it.
  * `-f json` prints the tool's JSON text unchanged; text is a reading of the
  * same answer. Every answer carries its tier (`exact` · `polymorphic` ·

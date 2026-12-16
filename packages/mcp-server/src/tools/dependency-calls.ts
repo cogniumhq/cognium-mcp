@@ -1,14 +1,13 @@
 /**
- * `dependency_calls` — for a dependency bump (E02), every call site in the
+ * `dependency_calls` — for a dependency bump, every call site in the
  * subject that lands on one Maven artifact, the tests that reach each one,
  * and the external sites that cannot be ruled in or out.
  *
- * Contract: C4 0.5.0 §11 and §11c (techspec
- * `services/cognium-engine/reference/engine-tool-contract.md`). The answer is
- * the object `cognium depcalls -f json` (formerly `cognium-dev depcalls`) prints — circle-ir's
+ * The answer is the object `cognium depcalls -f json` (formerly
+ * `cognium-dev depcalls`) prints — circle-ir's
  * `dependency-calls@0.1` result, unchanged — inside this server's envelope.
  * It is computed by `@cognium/code-facts`' `runDependencyCalls`, so the CLI,
- * the static capability a Conformis adapter calls and this tool give one
+ * the static capability an adapter calls and this tool give one
  * answer; this file only finds the jar, turns the capability's anchors back
  * into that object, and cuts the two lists at `limit`.
  *

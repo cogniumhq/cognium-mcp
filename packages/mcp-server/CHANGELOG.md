@@ -16,6 +16,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   unchanged: `verify-install --same-tools-as` treats any `inputSchema`
   difference as a major, and this is not one.
 
+## [1.1.4] - 2026-12-11
+
+Tested against `circle-ir` **4.27.0** (pin moved from 4.26.3). No tool, input
+or output schema changes. This is a new circle-ir **minor**: an optional tool
+module built against circle-ir 4.26 (for example `circle-ir-ai` 4.52.0) is
+refused at load by this release; use a module release built on 4.27.
+circle-ir 4.27.0 adds config-file secret scanning and noisy-rule gates and
+carries analysis fixes (JS/TS `open_redirect` allow-lists, Java ldap/xpath and
+`sendRedirect` guards, zod `safeParse` guards, `missing-guard-dom`), so scan
+results can differ; see the circle-ir changelog.
+
+## [1.1.3] - 2026-12-08
+
+Tested against `circle-ir` **4.26.3** (pin moved from 4.26.1; same 4.26 minor,
+so optional modules built on 4.26 still load). No tool, input or output schema
+changes. circle-ir 4.26.2 and 4.26.3 carry analysis fixes (taint, entry points,
+dead code, SBOM Maven versions), so scan results can differ; see the circle-ir
+changelog.
+
+## [1.1.2] - 2026-12-07
+
+Tested against `circle-ir` **4.26.1** (unchanged pin). The tool list and every
+published input schema are unchanged. One behavior change for callers: see
+**Consumer Impact** under the `disabledPasses` fix below. Also in this release:
+the package is published by the tag-based release workflow with npm provenance
+(#92), and internal references were removed (#94, #95).
+
+### Fixed
+
+- **`scan` `disabledPasses` no longer ignores a finding rule_id** (#73). The
+  engine disables an analysis pass by its pass name. A finding's `rule_id`
+  can be a different string (`missing-x-frame-options` is emitted by
+  `security-headers`), and passing that rule_id used to return a successful
+  scan that still contained the finding. A finding rule_id, or any other
+  value this engine does not disable, is now a validation error. When the
+  scan emitted that rule_id, the error names the pass (`security-headers`).
+  Otherwise it says to read the finding's `pass` field. Each finding
+  includes `pass`. The published `disabledPasses` description is unchanged:
+  `verify-install --same-tools-as` treats any `inputSchema` difference as a
+  major, and this is not one.
+
+  **Consumer Impact.** A `disabledPasses` entry that is a finding `rule_id`,
+  or any other string the installed circle-ir does not disable, now returns
+  `isError` instead of a scan result. Pass the finding's `pass` (for
+  `missing-x-frame-options`, `security-headers`). Pass identifiers behave as
+  before. A successful scan's findings gain `pass`.
+- The Claude Desktop quick-start sets `COGNIUM_MCP_ALLOWED_ROOTS` and tells you to replace the example directory with your project directory (#71). The Claude Code and Cursor sections state that those clients supply MCP roots, and how to set the variable when they do not. No tool, input, or output schema changes. A client that sends no roots is still refused.
+
 ## [1.1.1] - 2026-12-01
 
 Tested against `circle-ir` **4.26.1** (unchanged pin). No tool, input or output
@@ -31,7 +79,7 @@ schema changes.
 Tested against `circle-ir` **4.26.1** (the pin 1.0.2 shipped). Released
 together with `cognium` 5.1.0, which pins this exact version: the CLI's
 `deadcode`, `reach`, `depcalls`, `callers` and `callees` now print what these
-tools' handlers return (one-CLI spec A3). **The tool list is
+tools' handlers return. **The tool list is
 unchanged** (no input or output schema changes).
 
 ### Changed
@@ -382,7 +430,7 @@ uses.
   Go** (`buildTsCallGraph`, `buildJavaGraph`, `buildPythonGraph`,
   `buildGoGraph`), in one output shape. `language` picks the graph; by default
   the only family present is used, and a tree holding more than one is asked
-  to say which (C4 0.4.0).
+  to say which.
 - Both apply **the rule `no-inferred-edge-decides@0.1`**. Each fact gets a
   `decision`, and an inferred edge neither proves code live nor proves it
   dead:
@@ -449,7 +497,7 @@ published (the release train requires it).
 
 ### Added
 
-- **`dependency_calls`** (C4 0.5.0 §11, §11c; E02): for a Maven dependency
+- **`dependency_calls`**: for a Maven dependency
   bump, every call site that lands on the artifact, the tests that reach each
   one, and the sites that cannot be ruled in or out, in the shape of
   `cognium-dev depcalls -f json`. Inputs `project_root`, `artifact`
@@ -650,14 +698,10 @@ runs no analysis, reads no file, changes nothing and blocks nothing. It can be
 turned off from `/config` (**Suggest find_callers after reading Java**) or with
 `COGNIUM_SUGGEST_FIND_CALLERS=off`.
 
-**Why, measured.** A paired bench found the navigation tools reached for in **1
-of 12** runs where they were available and the question was exactly theirs.
-Rewording the tool descriptions (0.5.1) moved that **0 of 5** runs; this
-suggestion moved it **6 of 6** (Fisher exact two-tailed p = 0.0022). The reading
-of why: the tools are listed in the session but their descriptions are fetched on
-demand, so wording cannot influence a choice the agent never looks up — naming
-the tool is what prompts it. From a bench: one repository, one prompt, six runs a
-cell, and no accuracy claim is made in either direction.
+**Why.** The navigation tools are listed in the session, but their descriptions
+are fetched on demand, so wording cannot prompt a choice the agent has not looked
+up; naming the tool, with the symbol filled in, is what prompts it. No accuracy
+claim is made in either direction.
 
 **Fixed, before it shipped.** The method pattern captured a **constructor** as a
 method name — `public AttackResult(` has a modifier and a name and no return
@@ -670,16 +714,11 @@ constructor is declared above its first method.
 Tested against `circle-ir` **4.10.0**. **Tool descriptions only.** No tool was
 added, removed or renamed; no input or output schema changed; no behaviour
 changed. The two navigation tools now open with the question each answers and
-say to call them before grepping for callers, because a paired bench found the
-tools reached for on 1 of 12 runs where they were available and the question
-was exactly theirs.
+say to call them before grepping for callers, because agents did not reliably
+reach for them when the question was exactly theirs.
 
-**What the wording is worth, measured:** on its own, not much. A second paired
-trial put this text against 0.5.0's on the same questions and found the tools
-reached for on 1 of 6 Claude Code runs against 0 of 6, and 0 of 6 Codex runs
-against 0 of 6 — no effect this bench can distinguish from none (n = 6 a cell).
 The change is kept because it costs nothing and describes the tools more
-accurately, not because it was shown to work.
+accurately, not because it was shown to change which tool an agent picks.
 
 ## [0.5.0] - 2026-10-02
 

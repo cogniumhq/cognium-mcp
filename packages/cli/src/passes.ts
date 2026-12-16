@@ -10,6 +10,7 @@
  */
 import * as circleIr from 'circle-ir';
 import { handleListPasses } from './engine/engine.js';
+import { VALID_CATEGORIES, withHardeningCategory } from './engine/hardening.js';
 
 /** The shape cognium-dev #1491 exports (circle-ir 4.25.0). */
 export interface PassEntry {
@@ -31,7 +32,9 @@ export function passesText(entries: readonly PassEntry[]): string {
   const byCat = new Map<string, PassEntry[]>();
   for (const e of entries) (byCat.get(e.category) ?? byCat.set(e.category, []).get(e.category)!).push(e);
   const lines: string[] = [];
-  for (const [cat, list] of byCat) {
+  // Known categories in their usual order (security, hardening, ...), any other after them.
+  const rank = (c: string): number => { const i = VALID_CATEGORIES.indexOf(c); return i < 0 ? VALID_CATEGORIES.length : i; };
+  for (const [cat, list] of [...byCat].sort((a, b) => rank(a[0]) - rank(b[0]))) {
     lines.push('', `${cat.toUpperCase()} (${list.length} passes)`);
     for (const e of list) lines.push(`  ${e.rule_id.padEnd(34)} ${e.cwe.join(',').padEnd(18)} ${e.description}`);
   }
@@ -49,6 +52,16 @@ export function runPasses(category: string | undefined, json: boolean): void {
     handleListPasses(category);
     return;
   }
-  const entries = read(category);
+  // `hardening` is a CLI category: the security passes whose findings `--category hardening` selects.
+  // They are listed under HARDENING, not SECURITY, as `scan --category` treats them. (The `html-*`
+  // rules are not in the pass registry, so they are not listed here.)
+  const want = category?.toLowerCase();
+  const entries = want === 'hardening' || want === 'security'
+    ? withHardeningCategory(read('security')).filter(e => e.category === want)
+    : withHardeningCategory(read(category));
+  if (entries.length === 0 && category && !json) {
+    process.stdout.write(`No passes found for category: ${category}\nValid categories: ${VALID_CATEGORIES.join(', ')}\n`);
+    return;
+  }
   process.stdout.write(json ? JSON.stringify(entries, null, 2) + '\n' : passesText(entries));
 }

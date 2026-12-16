@@ -726,9 +726,31 @@ export async function computeRecheck(root: string, opts: RecheckOptions): Promis
     }
     after.ctx.moves = detectFindingMoves(before, after.ctx, files);
     applyBaseline(after.report, before, after.ctx);
+    refuseVacuousRecheck(after.report, before);
   }
   if (opts.expectGone.length > 0) applyTargets(after.report, opts.expectGone);
   return after.report;
+}
+
+/**
+ * A recheck that judged nothing it was asked about must not pass. When no
+ * verdict came out and every changed file went unanalysed on the after side
+ * without having been analysed on the before side either — typically
+ * `--changed` paths that do not resolve under the scanned root — the report
+ * would be an empty pass, so this refuses with the paths named. A file the
+ * change deleted is analysed before (never skipped there), so a removal-only
+ * fix still reports its `gone` verdicts instead of landing here.
+ */
+function refuseVacuousRecheck(after: RecheckReport, before: RecheckReport): void {
+  const asked = after.files ?? [];
+  if (asked.length === 0 || (after.verdicts ?? []).length > 0) return;
+  const afterSkipped = new Map((after.skipped ?? []).map(s => [s.file, s.reason] as const));
+  const beforeSkipped = new Set((before.skipped ?? []).map(s => s.file));
+  const beforeFiles = new Set(before.files ?? []);
+  const dead = (f: string) => afterSkipped.has(f) && (beforeSkipped.has(f) || !beforeFiles.has(f));
+  if (!asked.every(dead)) return;
+  const detail = asked.map(f => `${f} (${afterSkipped.get(f)})`).join(', ');
+  throw new UsageError(`recheck: none of the changed files could be analysed: ${detail}. Check --changed paths resolve under the scanned root.`);
 }
 
 function readBaseline(path: string): RecheckReport {

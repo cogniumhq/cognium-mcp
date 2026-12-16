@@ -5,6 +5,28 @@ All notable changes to the Cognium SAST plugin (`cognium-dev`) are documented in
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - 2026-12-08
+
+Claude Code manifest 0.2.2, Cursor manifest 0.1.3.
+
+### Changed
+
+- **The MCP server pin moved from `@cognium/mcp-server@1.1.1` to `@cognium/mcp-server@1.1.3`** in both MCP configs. 1.1.3 is tested against `circle-ir` 4.26.3, whose analysis fixes can change scan results. The tool list and input schemas are unchanged; scan findings now include `pass` (since 1.1.2).
+
+  **Consumer Impact** (from server 1.1.2): a `scan` `disabledPasses` entry that is a finding `rule_id`, or any other value the engine does not disable, now returns an error instead of a scan that still contains the finding. Pass the finding's `pass` instead. See `packages/mcp-server/CHANGELOG.md`.
+
+## [0.2.1] - 2026-12-06
+
+Claude Code manifest 0.2.1, Cursor manifest 0.1.2.
+
+### Changed
+
+- **The MCP server is pinned.** Both MCP configs start `@cognium/mcp-server@1.1.1` instead of `npx -y @cognium/mcp-server`, which ran whatever `latest` was at every editor start. A new server release now reaches plugin users only through a plugin update that moves the pin.
+
+### Fixed
+
+- The MCP file section states that Cursor and Claude Code supply MCP roots, and shows `COGNIUM_MCP_ALLOWED_ROOTS` for a host that sends none. The shipped `mcp.json` and `.mcp.json` still name no directory.
+
 ## [0.1.1] - 2026-10-02
 
 ### Changed

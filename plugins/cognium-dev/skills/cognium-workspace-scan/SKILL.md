@@ -15,7 +15,7 @@ Run **deterministic** SAST through the `cognium` MCP server (`@cognium/mcp-serve
 
 ## Prerequisites
 
-- The `cognium` MCP tools are available (`scan`, `explain_finding`, and related tools). In Cursor and Claude Code this plugin starts `@cognium/mcp-server` over stdio (`npx -y @cognium/mcp-server`). ChatGPT skills-only listings do **not** include that server.
+- The `cognium` MCP tools are available (`scan`, `explain_finding`, and related tools). In Cursor and Claude Code this plugin starts a pinned `@cognium/mcp-server` release over stdio (`npx -y @cognium/mcp-server@<version>`). ChatGPT skills-only listings do **not** include that server.
 - Node.js **≥ 20.19.0** is on the PATH when the stdio server is used.
 - No API keys or plugin variables are required.
 

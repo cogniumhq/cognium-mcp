@@ -65,9 +65,10 @@ module.exports = { runCommand, runOther };
     'utf8',
   );
 
-  // Two route files, each an express app missing X-Frame-Options, so the scan
-  // yields two findings sharing one rule_id — what find_similar needs to have
-  // something to match. Both reach `exec` in runner.js, giving cross-file flows.
+  // Two route files, so the scan yields two findings sharing one rule_id
+  // (since circle-ir 4.27.0, `orphan-module`: the missing X-Frame-Options
+  // findings now collapse to one per project) — what find_similar needs to
+  // have something to match. Both reach `exec` in runner.js, giving cross-file flows.
   for (const [name, route, fn, param] of [
     ['routes-a.js', '/run', 'runCommand', 'cmd'],
     ['routes-b.js', '/run2', 'runOther', 'other'],
@@ -301,13 +302,18 @@ describe('find_similar', () => {
   );
 
   it('finds the sibling finding that shares the anchor rule_id', async () => {
-    // Both route files produce the same rule, so the anchor has exactly one peer.
-    const sibling = findings.find(f => f.rule_id === findings[0].rule_id && f.id !== anchorId);
+    // Both route files produce the same rule, so an anchor on it has a peer.
+    // Since circle-ir 4.27.0 the missing framing-header findings collapse to
+    // one per project, so the shared rule is not necessarily findings[0]'s:
+    // anchor on the first rule that occurs in more than one finding.
+    const anchor = findings.find(f => findings.some(g => g.rule_id === f.rule_id && g.id !== f.id));
+    expect(anchor).toBeDefined();
+    const sibling = findings.find(f => f.rule_id === anchor!.rule_id && f.id !== anchor!.id);
     expect(sibling).toBeDefined();
 
     const p = parseText(
       await makeFindSimilarHandler(ctx)({
-        project_root: root, finding_id: anchorId, match_by: 'rule',
+        project_root: root, finding_id: anchor!.id, match_by: 'rule',
       }) as ToolResultLike,
     );
 

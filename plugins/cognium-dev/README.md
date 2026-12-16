@@ -22,7 +22,7 @@ That URL 404s until the plugin is merged to `main`.
 
 | Component | Name | Role |
 | --------- | ---- | ---- |
-| MCP | `cognium` | Stdio server: `npx -y @cognium/mcp-server` (no API keys) |
+| MCP | `cognium` | Stdio server: `npx -y @cognium/mcp-server@<version>`, one pinned release (no API keys) |
 | Skills | `cognium-workspace-scan`, `cognium-taint-triage` | Scan + report; triage taint paths and propose a sanitizer-backed fix |
 | Rules | `prefer-cognium-sast`, `defensive-remediation` | Prefer engine tools over guessed vulns; verify sanitizers before patching (Cursor) |
 | Commands | `/cognium-scan`, `/cognium-attack-surface` | Scan the project; summarize entry points, reachable sinks, and taint paths |
@@ -65,14 +65,10 @@ the answer.
   option, which appears as a row in `/config`. Outside the plugin, set
   `COGNIUM_SUGGEST_FIND_CALLERS=off`.
 
-**Why it exists.** A paired bench found the navigation tools reached for in
-**1 of 12** runs where they were available and the question was exactly theirs.
-Rewording the tool descriptions moved that **0 of 5** runs; this suggestion
-moved it **6 of 6**. The reading of why: the tools are listed in the session,
-but their descriptions are fetched on demand, so wording cannot influence a
-choice the agent has not looked up — naming the tool is what prompts it. The
-numbers are from a bench, on one repository and one prompt, with six runs a
-cell.
+**Why it exists.** The navigation tools are listed in the session, but their
+descriptions are fetched on demand, so an agent reading Java code may not think
+of `find_callers` at the moment the question comes up. The suggestion names
+the tool, with the symbol filled in, at that moment.
 
 ## Requirements
 
@@ -96,11 +92,26 @@ Both files are:
   "mcpServers": {
     "cognium": {
       "command": "npx",
-      "args": ["-y", "@cognium/mcp-server"]
+      "args": ["-y", "@cognium/mcp-server@<version>"]
     }
   }
 }
 ```
+
+`<version>` is one exact server release, the same in both files
+(`npm run check:plugin-pin`). A new server reaches plugin users only when a
+pull request moves the pin, after that release is on npm; an unpinned
+`npx -y @cognium/mcp-server` would run whatever `latest` is at every start.
+
+Cursor supplies MCP roots: the workspace folders from `roots/list`. Claude Code supplies MCP roots in a local session: the launch directory, plus every directory added with `--add-dir`, `/add-dir`, or `additionalDirectories`. Those roots are the directories a tool may read, so neither file sets `COGNIUM_MCP_ALLOWED_ROOTS`.
+
+When the host sends no MCP roots, or declares them and does not answer `roots/list`, the first `scan` fails with `path is not allowed: no allowed roots`. That refusal is the secure default. Add the project directory to the server entry you run, and replace the example directory with yours:
+
+```json
+"env": { "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project" }
+```
+
+On Windows, write a Windows path and escape each backslash (`C:\\absolute\\path\\to\\your\\project`). Several directories are separated by `:` on macOS and Linux and by `;` on Windows. Roots the client does send only narrow this list.
 
 `scan.path` and `project_root` arguments are **absolute** filesystem paths.
 
