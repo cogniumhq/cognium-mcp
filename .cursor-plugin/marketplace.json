@@ -13,7 +13,8 @@
     {
       "name": "cognium-dev",
       "source": "cognium-dev",
-      "description": "Deterministic SAST for Cursor: scan the workspace, triage taint paths, and propose sanitizer-backed fixes via @cognium/mcp-server."
+      "description": "Deterministic static analysis for Cursor: scan the workspace, triage taint paths and propose defensive fixes, via @cognium/mcp-server."
     }
-  ]
+  ],
+  "description": "Official Cursor plugin for cognium, the open-source checking engine behind Cognium Autonomous Loop."
 }

@@ -1,0 +1,9 @@
+# Smithery listing for @cognium/mcp-server (stdio, runs locally through npx).
+# https://smithery.ai/docs
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |-
+    (config) => ({ command: 'npx', args: ['-y', '@cognium/mcp-server'] })
