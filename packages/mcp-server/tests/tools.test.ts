@@ -13,7 +13,7 @@ import type { ToolContext } from '../src/tools/types.js';
 import { makeScanHandler } from '../src/tools/scan.js';
 import { makeCheckSanitizerHandler } from '../src/tools/check-sanitizer.js';
 import { makeDescribeSinkHandler } from '../src/tools/describe-sink.js';
-import { makeDescribeSourceHandler } from '../src/tools/describe-source.js';
+import { describeSourceInputShape, makeDescribeSourceHandler } from '../src/tools/describe-source.js';
 import { makeRefreshHandler } from '../src/tools/refresh.js';
 import { makeAttackSurfaceSummaryHandler } from '../src/tools/attack-surface-summary.js';
 import { makeListEntryPointsHandler } from '../src/tools/list-entry-points.js';
@@ -94,6 +94,47 @@ app.listen(3000);
     const p = parseText(r) as { totalPatterns: number; patterns: unknown[] };
     expect(p.totalPatterns).toBeGreaterThan(0);
     expect(p.patterns.length).toBeGreaterThan(0);
+  });
+
+  it('describe_source accepts catalog categories and the advertised aliases', async () => {
+    const description = describeSourceInputShape.source_type.description ?? '';
+    const advertised = [...description.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+    const pairs = [
+      ['db_input', 'db_result', 19],
+      ['env_input', 'env', 8],
+      ['file_input', 'file', 34],
+    ] as const;
+    for (const [, alias] of pairs) {
+      expect(advertised).toContain(alias);
+    }
+
+    const handler = makeDescribeSourceHandler(ctx);
+    for (const [canonical, alias, count] of pairs) {
+      const canonicalResult = await handler({ source_type: canonical });
+      const aliasResult = await handler({ source_type: alias });
+      expect(canonicalResult.isError).toBeUndefined();
+      expect(aliasResult.isError).toBeUndefined();
+      const canonicalPayload = parseText(canonicalResult) as {
+        source_type: string;
+        totalPatterns: number;
+        patterns: unknown[];
+      };
+      const aliasPayload = parseText(aliasResult) as {
+        source_type: string;
+        totalPatterns: number;
+        patterns: unknown[];
+      };
+      expect(canonicalPayload.source_type).toBe(canonical);
+      expect(aliasPayload.source_type).toBe(canonical);
+      expect(canonicalPayload.totalPatterns).toBe(count);
+      expect(aliasPayload.totalPatterns).toBe(count);
+      expect(aliasPayload.patterns).toEqual(canonicalPayload.patterns);
+    }
+
+    for (const sourceType of advertised) {
+      const result = await handler({ source_type: sourceType });
+      expect(result.isError, sourceType).toBeUndefined();
+    }
   });
 
   it('attack_surface_summary returns totals + entry points roll-up', async () => {
