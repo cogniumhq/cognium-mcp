@@ -6,6 +6,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.5] - 2026-12-20
+
+Tested against `circle-ir` **4.28.0** (pin moved from 4.27.0). No tool, input
+or output schema changes. This is a new circle-ir **minor**: an optional tool
+module built against circle-ir 4.27 (for example `circle-ir-ai` 4.53.0 to 4.55.x)
+is refused at load by this release; use a module release built on 4.28.
+circle-ir 4.28.0 adds the CWE-307 login rate-limit rule, resolves pnpm `catalog:`
+specifiers and Maven `${property}` versions from parent poms, reports a file with
+an over-long line (over 10 000 characters, blanked before parsing) as `partial`,
+and carries analysis fixes, so scan results can differ; see the circle-ir changelog.
+
 ### Fixed
 
 - **`describe_source` accepts `db_result`, `env`, and `file`** (#72). Those
