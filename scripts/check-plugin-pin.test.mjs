@@ -56,6 +56,26 @@ test('rejects a pin newer than the package, or with no changelog entry', () => {
   assert.match(problems, /no entry in packages\/mcp-server\/CHANGELOG\.md/);
 });
 
+const smithery = (arg) => `startCommand:\n  type: stdio\n  commandFunction: |-\n    (config) => ({ command: 'npx', args: ['-y', '${arg}'] })\n`;
+
+test('a smithery.yaml on the same pin passes', () => {
+  const root = repo();
+  writeFileSync(join(root, 'smithery.yaml'), smithery('@cognium/mcp-server@0.8.1'));
+  assert.deepEqual(checkPluginPin(root), []);
+});
+
+test('rejects an unpinned smithery.yaml', () => {
+  const root = repo();
+  writeFileSync(join(root, 'smithery.yaml'), smithery('@cognium/mcp-server'));
+  assert.match(checkPluginPin(root).join('\n'), /smithery\.yaml launches "@cognium\/mcp-server"; pin an exact release/);
+});
+
+test('rejects a smithery.yaml pin that differs from the plugin configs', () => {
+  const root = repo();
+  writeFileSync(join(root, 'smithery.yaml'), smithery('@cognium/mcp-server@0.9.0'));
+  assert.match(checkPluginPin(root).join('\n'), /different versions: .*smithery\.yaml@0\.9\.0/);
+});
+
 test('this repository ships both plugin configs and they hold the pin', () => {
   assert.deepEqual(pluginConfigs(REPO), ['plugins/cognium-dev/.mcp.json', 'plugins/cognium-dev/mcp.json']);
   assert.deepEqual(checkPluginPin(REPO), []);

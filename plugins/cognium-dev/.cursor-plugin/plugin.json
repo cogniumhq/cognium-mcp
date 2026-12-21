@@ -1,7 +1,7 @@
 {
   "name": "cognium-dev",
   "displayName": "Cognium",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "The open-source checking engine behind Cognium Autonomous Loop, for Cursor: deterministic static analysis of the workspace, taint findings explained, and defensive fixes proposed. No API keys.",
   "author": {
     "name": "Cognium Labs",
