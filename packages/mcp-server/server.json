@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.cogniumhq/cognium",
+  "title": "Cognium",
+  "description": "Open-source checking engine for coding agents: deterministic static analysis and call graphs.",
+  "websiteUrl": "https://cognium.dev",
+  "repository": {
+    "url": "https://github.com/cogniumhq/cognium-mcp",
+    "source": "github",
+    "subfolder": "packages/mcp-server"
+  },
+  "version": "1.1.5",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@cognium/mcp-server",
+      "version": "1.1.5",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Smithery listing for @cognium/mcp-server (stdio, runs locally through npx).
+# The server is pinned like the plugin configs; npm run check:plugin-pin keeps
+# this pin equal to theirs.
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+  commandFunction: |-
+    (config) => ({ command: 'npx', args: ['-y', '@cognium/mcp-server@1.1.3'] })

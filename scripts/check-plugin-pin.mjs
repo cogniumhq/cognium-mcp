@@ -9,6 +9,9 @@
  * reaches plugin users only through a pull request that moves the pin, made
  * after the release it names is on npm.
  *
+ * The Smithery listing (`smithery.yaml` at the repository root) launches the
+ * server too, so it is held to the same pin.
+ *
  * Fails when:
  *
  *   1. a config launches `@cognium/mcp-server` without an exact version;
@@ -63,6 +66,20 @@ export function checkPluginPin(root) {
         } else {
           pins.set(rel, version);
         }
+      }
+    }
+  }
+
+  const smithery = join(root, 'smithery.yaml');
+  if (existsSync(smithery)) {
+    const text = readFileSync(smithery, 'utf8');
+    const launches = [...text.matchAll(/['"](@cognium\/mcp-server(?:@[^'"]*)?)['"]/g)].map((m) => m[1]);
+    for (const arg of launches) {
+      const version = arg.slice(SERVER.length + 1);
+      if (!EXACT.test(version)) {
+        problems.push(`smithery.yaml launches "${arg}"; pin an exact release, e.g. ${SERVER}@1.2.3`);
+      } else {
+        pins.set('smithery.yaml', version);
       }
     }
   }
