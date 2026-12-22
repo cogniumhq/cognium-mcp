@@ -29,7 +29,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createHandler, resetDiscoveryForTests } from '../src/server.js';
@@ -43,7 +43,27 @@ const BIN = resolve(pkgRoot, 'dist/bin.js');
 const projectRoot = resolve(here, 'fixtures/one-answer/project');
 /** A Java project, because the navigation queries resolve Java today. */
 const javaRoot = resolve(here, 'fixtures/navigation/project');
-const moduleSpecifier = pathToFileURL(resolve(here, 'fixtures/one-answer/module.mjs')).href;
+const moduleFile = pathToFileURL(resolve(here, 'fixtures/one-answer/module.mjs')).href;
+/**
+ * The loader takes only a bare package name (issue #96), so the fixture is
+ * reached through a throwaway package in this package's own `node_modules`,
+ * where both doors resolve it: a shim that re-exports `module.mjs`.
+ */
+const moduleSpecifier = '@cognium-test/one-answer-fixture';
+const shimDir = resolve(pkgRoot, 'node_modules', moduleSpecifier);
+
+function writeModuleShim(): void {
+  rmSync(shimDir, { recursive: true, force: true });
+  mkdirSync(shimDir, { recursive: true });
+  writeFileSync(
+    resolve(shimDir, 'package.json'),
+    JSON.stringify({ name: moduleSpecifier, version: '0.0.0', private: true, type: 'module', exports: './index.mjs' }),
+  );
+  writeFileSync(
+    resolve(shimDir, 'index.mjs'),
+    `export * from ${JSON.stringify(moduleFile)};\nexport { default } from ${JSON.stringify(moduleFile)};\n`,
+  );
+}
 
 /** Settings both doors share. A config dir that does not exist keeps a
  *  licence file on the developer's machine out of the comparison. */
@@ -216,6 +236,7 @@ const saved: Record<string, string | undefined> = {};
 
 beforeAll(() => {
   if (!existsSync(BIN)) execFileSync('npm', ['run', 'build'], { cwd: pkgRoot, stdio: 'pipe' });
+  writeModuleShim();
 
   for (const key of [...Object.keys(SHARED_ENV), ...CLEARED_ENV]) saved[key] = process.env[key];
   for (const key of CLEARED_ENV) delete process.env[key];
@@ -228,6 +249,7 @@ beforeAll(() => {
 
 afterAll(async () => {
   await handler?.close();
+  rmSync(resolve(pkgRoot, 'node_modules', '@cognium-test'), { recursive: true, force: true });
   for (const [key, value] of Object.entries(saved)) {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;

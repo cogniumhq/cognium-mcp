@@ -10,6 +10,7 @@ import {
   checkCircleIrRange,
   majorMinor,
   isToolModule,
+  checkModuleSpecifier,
   circleIrVersion,
   DEFAULT_MODULE_SPECIFIERS,
   ENV_MODULES,
@@ -177,6 +178,130 @@ describe('loadModules', () => {
   it('loads nothing, and refuses nothing, when there are no specifiers', async () => {
     const result = await loadModules({ specifiers: [], installedCircleIr: '4.9.29' });
     expect(result).toEqual({ modules: [], refusals: [] });
+  });
+});
+
+describe('checkModuleSpecifier (issue #96)', () => {
+  it.each([
+    ['circle-ir-ai/mcp'],
+    ['circle-ir-ai'],
+    ['@cognium/pro'],
+    ['@cognium/pro/mcp'],
+    ['@cognium/pro/dist/mcp.js'],
+    ['pkg.name_with-chars~1/Sub/Path'],
+  ])('accepts the bare package specifier %o', (specifier) => {
+    expect(checkModuleSpecifier(specifier)).toBeNull();
+  });
+
+  it.each([
+    ['file:///tmp/evil.mjs', 'is a URL'],
+    ['file:evil.mjs', 'is a URL'],
+    ['data:text/javascript,process.exit(1)', 'is a URL'],
+    ['http://example.invalid/evil.mjs', 'is a URL'],
+    ['https://example.invalid/evil.mjs', 'is a URL'],
+    ['node:child_process', 'is a URL'],
+    ['C:\\evil\\mod.mjs', 'is a URL'],
+    ['/tmp/evil.mjs', 'is a path'],
+    ['./evil.mjs', 'is a path'],
+    ['../evil.mjs', 'is a path'],
+    ['.hidden', 'is a path'],
+    ['\\\\host\\share\\evil.mjs', 'is a path'],
+    ['pkg\\evil', 'is a path'],
+    ['pkg/../../evil', '`..` segment'],
+    ['@scope/pkg/./mcp', '`..` segment'],
+    ['pkg /mcp', 'whitespace'],
+    ['pkg\tmcp', 'whitespace'],
+    ['pkg\nmcp', 'whitespace'],
+    ['Pkg/mcp', 'not an npm package name'],
+    ['_pkg', 'not an npm package name'],
+    ['@scope', 'not an npm package name'],
+    ['@/pkg', 'not an npm package name'],
+    ['pkg//mcp', 'not an npm package name'],
+    ['pkg/mcp/', 'not an npm package name'],
+    ['pkg?x=1', 'not an npm package name'],
+    ['pkg#x', 'not an npm package name'],
+    ['a'.repeat(215), 'not an npm package name'],
+    ['child_process', 'Node built-in'],
+    ['fs/promises', 'Node built-in'],
+  ])('refuses %o', (specifier, why) => {
+    expect(checkModuleSpecifier(specifier)).toContain(why);
+  });
+});
+
+describe('loadModules refuses a specifier that is not a bare package name', () => {
+  const REFUSED = [
+    'file:///tmp/evil.mjs',
+    'data:text/javascript,export default 1',
+    'http://example.invalid/evil.mjs',
+    'https://example.invalid/evil.mjs',
+    'node:fs',
+    '/tmp/evil.mjs',
+    './evil.mjs',
+    '../evil.mjs',
+    'pkg/../evil',
+    'pkg /mcp',
+  ];
+
+  it.each(REFUSED.map((s) => [s]))('refuses %o without importing it, naming it in the reason', async (specifier) => {
+    const tried: string[] = [];
+    const result = await loadModules({
+      specifiers: [specifier],
+      installedCircleIr: '4.9.29',
+      importer: (s) => {
+        tried.push(s);
+        return Promise.resolve({ default: fakeModule() });
+      },
+    });
+    expect(tried).toEqual([]);
+    expect(result.modules).toEqual([]);
+    expect(result.refusals).toHaveLength(1);
+    expect(result.refusals[0]?.specifier).toBe(specifier);
+    expect(result.refusals[0]?.reason).toContain(JSON.stringify(specifier));
+    expect(result.refusals[0]?.reason).toContain('only a bare npm package specifier');
+  });
+
+  it('keeps one line when the refused specifier carries a newline', async () => {
+    const result = await loadModules({
+      specifiers: ['evil\nsecond line'],
+      installedCircleIr: '4.9.29',
+      importer: () => Promise.resolve({ default: fakeModule() }),
+    });
+    expect(result.refusals[0]?.reason).not.toContain('\n');
+  });
+
+  it('cuts a very long refused specifier short in the reason', async () => {
+    const result = await loadModules({
+      specifiers: [`/${'x'.repeat(500)}`],
+      installedCircleIr: '4.9.29',
+      importer: () => Promise.resolve({ default: fakeModule() }),
+    });
+    expect(result.refusals[0]?.reason.length).toBeLessThan(300);
+  });
+
+  it('still loads scoped and unscoped names through the importer, next to a refused one', async () => {
+    const tried: string[] = [];
+    const result = await loadModules({
+      specifiers: ['plain/mcp', 'file:///tmp/evil.mjs', '@scope/pkg/mcp', '@scope/pkg'],
+      installedCircleIr: '4.9.29',
+      importer: (s) => {
+        tried.push(s);
+        return Promise.resolve({ default: fakeModule({ id: s }) });
+      },
+    });
+    expect(tried).toEqual(['plain/mcp', '@scope/pkg/mcp', '@scope/pkg']);
+    expect(result.modules.map((m) => m.id)).toEqual(['plain/mcp', '@scope/pkg/mcp', '@scope/pkg']);
+    expect(result.refusals.map((r) => r.specifier)).toEqual(['file:///tmp/evil.mjs']);
+  });
+
+  it('refuses a bad value in the environment override too', async () => {
+    const specifiers = moduleSpecifiers({ [ENV_MODULES]: 'good/mcp, file:///tmp/evil.mjs' });
+    const result = await loadModules({
+      specifiers,
+      installedCircleIr: '4.9.29',
+      importer: (s) => Promise.resolve({ default: fakeModule({ id: s }) }),
+    });
+    expect(result.modules.map((m) => m.id)).toEqual(['good/mcp']);
+    expect(result.refusals.map((r) => r.specifier)).toEqual(['file:///tmp/evil.mjs']);
   });
 });
 
