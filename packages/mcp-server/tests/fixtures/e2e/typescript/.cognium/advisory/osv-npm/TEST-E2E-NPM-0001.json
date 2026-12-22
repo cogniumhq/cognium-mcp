@@ -1,0 +1,2 @@
+{"id":"TEST-E2E-NPM-0001","modified":"2026-01-01T00:00:00Z","summary":"Fictional advisory for the end-to-end fixtures","database_specific":{"severity":"HIGH"},
+ "affected":[{"package":{"ecosystem":"npm","name":"e2e-fixture-widget"},"ranges":[{"type":"SEMVER","events":[{"introduced":"0"},{"fixed":"2.2.0"}]}]}]}
