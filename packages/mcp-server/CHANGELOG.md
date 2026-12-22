@@ -29,6 +29,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 One new tool, and new optional output fields on `list_entry_points`. No
 existing field is removed or changed.
 
+### Security
+
+- **`COGNIUM_MCP_MODULES` takes only bare npm package specifiers** (#96):
+  `pkg`, `@scope/pkg`, either with a subpath such as `/mcp`, following npm's
+  rules for new names. A URL of any scheme (`file:`, `data:`, `http:`,
+  `https:`, `node:`), an absolute or relative path, a `.` or `..` segment,
+  whitespace, or a Node built-in name is refused before anything is imported,
+  as an ordinary module refusal (stderr, `cognium/modules.refused`,
+  `instructions`) that quotes the specifier. `none` and an empty value still
+  load nothing. The variable is set only by whoever starts the server; no
+  tool call or MCP request reaches it. This is defence in depth against a
+  mistaken or hostile configuration. `checkModuleSpecifier` is exported.
+
 ### Listing
 
 - **MCP Registry metadata** (`server.json`, not in the package): declares
@@ -52,6 +65,9 @@ existing field is removed or changed.
 - `list_entry_points` now builds the engine's call graph as well as the scan,
   so a call takes longer on a large tree. Its answer gains fields, and every
   existing field keeps its value.
+- A `COGNIUM_MCP_MODULES` entry that is a path or URL to a module file no
+  longer loads; it is refused and reported, and the server serves its
+  built-in tools. Install the module as a package and name it instead.
 
 ## [1.1.5] - 2026-12-20
 
