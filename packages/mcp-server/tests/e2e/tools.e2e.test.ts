@@ -40,6 +40,9 @@ import {
 } from './helpers.js';
 import { TOOL_CASES, type CaseContext } from './tool-cases.js';
 
+/** Escape every regular-expression metacharacter, backslash included. */
+const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 let session: Session;
 let second: Session;
 let tools: Map<string, Tool>;
@@ -117,7 +120,7 @@ describe.each(TOOL_CASES)('$name', (tc) => {
     '(c) refuses `$arg` outside the allowed roots',
     async ({ arg, args }) => {
       const r = await call(session, tc.name, args(ctx));
-      expectToolError(r, new RegExp(`^Error: \`${arg.replace(/[[\].]/g, '\\$&')}\` is outside the allowed roots: `));
+      expectToolError(r, new RegExp(`^Error: \`${escapeRegExp(arg)}\` is outside the allowed roots: `));
     },
   );
 
@@ -128,7 +131,7 @@ describe.each(TOOL_CASES)('$name', (tc) => {
       unknown
     >;
     const r = await call(session, tc.name, climbing);
-    expectToolError(r, new RegExp(`^Error: \`${arg.replace(/[[\].]/g, '\\$&')}\` contains a \`\\.\\.\` segment`));
+    expectToolError(r, new RegExp(`^Error: \`${escapeRegExp(arg)}\` contains a \`\\.\\.\` segment`));
   });
 
   it.skipIf(tc.stateful === true)('(d) gives the same answer from a second server process (one answer)', async () => {
