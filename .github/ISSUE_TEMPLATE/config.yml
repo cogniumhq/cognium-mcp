@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/cogniumhq/cognium-mcp/security/advisories/new
+    about: Please report security issues privately, not as a public issue. See SECURITY.md.
+  - name: A problem in the analysis engine (circle-ir)
+    url: https://github.com/cogniumhq/cognium-dev/issues
+    about: Wrong or missing findings that come from the engine itself belong in cognium-dev.

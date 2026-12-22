@@ -1,0 +1,52 @@
+name: Bug report
+description: The CLI, the MCP server or a plugin does something wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do not include secrets, private code or scan output from a project you cannot share: this repository is public.
+        Security problems go to [private vulnerability reporting](https://github.com/cogniumhq/cognium-mcp/security/advisories/new), not here.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - cognium CLI
+        - MCP server (@cognium/mcp-server)
+        - Plugin (cognium-dev)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Include the command or MCP request, and the output or error.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The smallest project layout, file or request that shows the problem.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Output of `cognium --version`, or the @cognium/mcp-server version.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Node.js version, and the MCP client if any (Claude Code, Claude Desktop, Cursor…).

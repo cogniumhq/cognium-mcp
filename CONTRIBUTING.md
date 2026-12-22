@@ -1,5 +1,7 @@
 # Contributing
 
+This project follows the [Code of Conduct](CODE_OF_CONDUCT.md). Report bugs and ask for features with the [issue forms](https://github.com/cogniumhq/cognium-mcp/issues/new/choose); report security problems privately, as [SECURITY.md](SECURITY.md) says.
+
 ## Setup
 
 ```bash
