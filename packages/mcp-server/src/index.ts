@@ -49,6 +49,7 @@ export {
   checkCircleIrRange,
   majorMinor,
   isToolModule,
+  checkModuleSpecifier,
   DEFAULT_MODULE_SPECIFIERS,
   ENV_MODULES,
   type ToolModule,

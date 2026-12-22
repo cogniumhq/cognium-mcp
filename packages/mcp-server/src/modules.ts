@@ -14,7 +14,7 @@
  * state in which a bad module takes the server down.
  */
 
-import { createRequire } from 'node:module';
+import { createRequire, isBuiltin } from 'node:module';
 import type { McpServer } from "@modelcontextprotocol/server";
 import type { ToolContext } from './tools/types.js';
 
@@ -59,8 +59,52 @@ export interface ModuleRefusal {
  */
 export const DEFAULT_MODULE_SPECIFIERS: readonly string[] = ['circle-ir-ai/mcp'];
 
-/** Override the specifier list. `none` or an empty value loads nothing. */
+/**
+ * Override the specifier list. `none` or an empty value loads nothing. Each
+ * entry must be a bare npm package specifier, see `checkModuleSpecifier`.
+ */
 export const ENV_MODULES = 'COGNIUM_MCP_MODULES';
+
+/** npm's limit on a package name, scope included. */
+const MAX_PACKAGE_NAME = 214;
+
+/** One part of a package name: npm's rules for new names (lowercase, URL-safe, no leading `.` or `_`). */
+const NAME_PART = '[a-z0-9][a-z0-9._~-]*';
+/** A bare specifier: `name` or `@scope/name`, then any `/subpath` segments. */
+const BARE_SPECIFIER = new RegExp(
+  `^(?<name>(?:@${NAME_PART}/)?${NAME_PART})(?<subpath>(?:/[A-Za-z0-9._~-]+)*)$`,
+);
+
+/**
+ * Why `specifier` may not be imported, or null when it may.
+ *
+ * Only a bare npm package specifier is accepted — `pkg`, `@scope/pkg`, either
+ * with a subpath such as `/mcp` — which Node resolves from `node_modules` and
+ * nowhere else. A URL of any scheme (`file:`, `data:`, `http:`, `node:`…), an
+ * absolute or relative path, a `..` segment, whitespace, and the name of a
+ * Node built-in are refused, so a mistaken or hostile value of
+ * `COGNIUM_MCP_MODULES` cannot make the server run an arbitrary file or
+ * inline code (issue #96).
+ */
+export function checkModuleSpecifier(specifier: string): string | null {
+  if (/\s/.test(specifier)) return 'contains whitespace';
+  if (/^[A-Za-z][A-Za-z0-9+.-]*:/.test(specifier)) return 'is a URL, not a package name';
+  if (specifier.startsWith('/') || specifier.startsWith('\\') || specifier.startsWith('.') || specifier.includes('\\')) {
+    return 'is a path, not a package name';
+  }
+  if (specifier.split('/').some((seg) => seg === '..' || seg === '.')) return 'contains a `.` or `..` segment';
+  const m = BARE_SPECIFIER.exec(specifier);
+  const name = m?.groups?.name;
+  if (!m || name === undefined || name.length > MAX_PACKAGE_NAME) return 'is not an npm package name';
+  if (isBuiltin(name)) return 'names a Node built-in, not a package';
+  return null;
+}
+
+/** Quote a refused specifier for a one-line message: escaped, and cut short. */
+function quoteSpecifier(specifier: string): string {
+  const cut = specifier.length > 120 ? `${specifier.slice(0, 120)}…` : specifier;
+  return JSON.stringify(cut);
+}
 
 export function moduleSpecifiers(env: NodeJS.ProcessEnv = process.env): readonly string[] {
   const raw = env[ENV_MODULES];
@@ -148,7 +192,10 @@ export interface LoadModulesOptions {
   readonly specifiers?: readonly string[];
   /** The installed engine version. Injected by the range tests. */
   readonly installedCircleIr?: string;
-  /** Import hook. Injected by tests so no fixture package is needed. */
+  /**
+   * Import hook. Injected by tests so no fixture package is needed. It is
+   * only reached for a specifier `checkModuleSpecifier` accepts.
+   */
   readonly importer?: (specifier: string) => Promise<unknown>;
 }
 
@@ -165,6 +212,15 @@ export async function loadModules(opts: LoadModulesOptions = {}): Promise<LoadMo
   const refusals: ModuleRefusal[] = [];
 
   for (const specifier of specifiers) {
+    const bad = checkModuleSpecifier(specifier);
+    if (bad !== null) {
+      refusals.push({
+        specifier,
+        reason: `${quoteSpecifier(specifier)} ${bad}; only a bare npm package specifier such as \`pkg/mcp\` or \`@scope/pkg/mcp\` is loaded`,
+      });
+      continue;
+    }
+
     let imported: unknown;
     try {
       imported = await importer(specifier);
