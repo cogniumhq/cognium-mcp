@@ -13,8 +13,22 @@
  * its schemas are this package's API, so against the baseline:
  *
  *   - a tool that is gone or renamed fails;
- *   - a tool whose input schema changed fails;
- *   - a tool whose output schema changed or was removed fails;
+ *   - a tool whose output schema was removed fails;
+ *   - a change inside an input or output schema is classified by
+ *     `schemaChanges`, following C4 §7 rule 8 (output schemas are open
+ *     objects, so additive fields stay minors):
+ *       minor (passes, reported): a new property in an output schema that is
+ *         not `required`; a new optional property in an input schema; an
+ *         `enum` that gains values, in an output schema only;
+ *       breaking (fails): a property removed, renamed (removed + added) or
+ *         with a changed type; a new `required` entry in either schema (and
+ *         a `required` entry dropped from an output schema); a narrowed
+ *         `enum`, or any `enum` change in an input schema;
+ *         `additionalProperties` turned to `false`;
+ *       nested objects and array `items` are walked; any other keyword that
+ *         differs, or a shape the walker does not know, stays breaking, so
+ *         the check fails closed. A changed `description` or `title` inside a
+ *         schema is a patch and passes;
  *   - a new tool is reported and passes (a minor);
  *   - a tool that had no output schema and now declares one is reported and
  *     passes (a minor). It adds a field: the text result is unchanged, and a
@@ -162,15 +176,112 @@ function withoutDialect(schema) {
   return rest;
 }
 
+/** Keywords that only describe a schema: a change to them is a patch. */
+const ANNOTATIONS = new Set(['description', 'title', 'examples', '$comment']);
+
+/** Keywords the walker reads itself; every other keyword must be equal. */
+const WALKED = new Set(['type', 'properties', 'required', 'enum', 'items', 'additionalProperties']);
+
+const same = (a, b) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+const isSchema = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+/**
+ * Classify the changes from schema `before` to schema `after` (C4 §7 rule 8).
+ * `side` is `input` or `output`: what a caller may send, or what it may
+ * receive. Returns `{ breaking, minor }`, each a list of `<path>: <change>`.
+ * Fails closed: anything not recognised below is breaking.
+ */
+export function schemaChanges(before, after, side, path = '$') {
+  const breaking = [];
+  const minor = [];
+  const walk = (b, a, at) => {
+    if (same(b, a)) return;
+    if (!isSchema(b) || !isSchema(a)) {
+      // `true` / `false` schemas, or a schema replaced by a non-schema.
+      breaking.push(`${at}: changed`);
+      return;
+    }
+    const keys = new Set([...Object.keys(b), ...Object.keys(a)]);
+    for (const key of keys) {
+      if (ANNOTATIONS.has(key) || WALKED.has(key) || key === '$schema') continue;
+      if (!same(b[key], a[key])) breaking.push(`${at}: \`${key}\` changed`);
+    }
+    if (!same(b.type, a.type)) breaking.push(`${at}: type changed`);
+
+    // required
+    const reqB = new Set(Array.isArray(b.required) ? b.required : []);
+    const reqA = new Set(Array.isArray(a.required) ? a.required : []);
+    if ((b.required !== undefined && !Array.isArray(b.required)) || (a.required !== undefined && !Array.isArray(a.required))) {
+      breaking.push(`${at}: \`required\` is not a list`);
+    }
+    for (const k of reqA) if (!reqB.has(k)) breaking.push(`${at}: "${k}" is newly required`);
+    for (const k of reqB) {
+      if (reqA.has(k)) continue;
+      // An input that is no longer required still accepts every old call; an
+      // output field that is no longer required may now be missing.
+      if (side === 'output') breaking.push(`${at}: "${k}" is no longer required`);
+      else minor.push(`${at}: "${k}" is now optional`);
+    }
+
+    // properties
+    const propsB = b.properties ?? {};
+    const propsA = a.properties ?? {};
+    if (!isSchema(propsB) || !isSchema(propsA)) {
+      breaking.push(`${at}: \`properties\` is not an object`);
+    } else {
+      for (const k of Object.keys(propsB)) {
+        if (!(k in propsA)) breaking.push(`${at}.${k}: removed`);
+        else walk(propsB[k], propsA[k], `${at}.${k}`);
+      }
+      for (const k of Object.keys(propsA)) {
+        if (k in propsB) continue;
+        // A new required property is already reported as breaking above.
+        if (!reqA.has(k)) minor.push(`${at}.${k}: added (optional)`);
+      }
+    }
+
+    // enum
+    if (!same(b.enum, a.enum)) {
+      if (!Array.isArray(b.enum) || !Array.isArray(a.enum)) breaking.push(`${at}: \`enum\` added or removed`);
+      else {
+        const was = b.enum.map((v) => JSON.stringify(v));
+        const now = new Set(a.enum.map((v) => JSON.stringify(v)));
+        const narrowed = was.filter((v) => !now.has(v));
+        if (narrowed.length > 0) breaking.push(`${at}: enum lost ${narrowed.join(', ')}`);
+        else if (side === 'output') minor.push(`${at}: enum gained values`);
+        else breaking.push(`${at}: enum changed in an input`);
+      }
+    }
+
+    // items
+    if (!same(b.items, a.items)) {
+      if (isSchema(b.items) && isSchema(a.items)) walk(b.items, a.items, `${at}[]`);
+      else breaking.push(`${at}: \`items\` changed`);
+    }
+
+    // additionalProperties
+    if (!same(b.additionalProperties, a.additionalProperties)) {
+      if (a.additionalProperties === false) breaking.push(`${at}: additionalProperties set to false`);
+      else if (isSchema(b.additionalProperties) && isSchema(a.additionalProperties)) {
+        walk(b.additionalProperties, a.additionalProperties, `${at}{}`);
+      } else breaking.push(`${at}: \`additionalProperties\` changed`);
+    }
+  };
+  walk(withoutDialect(before), withoutDialect(after), path);
+  return { breaking, minor };
+}
+
 /**
  * Compare a tool list against a baseline.
- * Returns { breaking, additions, declared, dialects }: `additions` are new
- * tools, `declared` are existing tools that now declare a first outputSchema.
+ * Returns { breaking, additions, declared, dialects, minors }: `additions`
+ * are new tools, `declared` are existing tools that now declare a first
+ * outputSchema, `minors` are additive schema changes (`schemaChanges`).
  */
 export function compareTools(baseline, candidate) {
   const breaking = [];
   const declared = [];
   const dialects = [];
+  const minors = [];
   const byName = new Map(candidate.map((tool) => [tool.name, tool]));
   for (const before of baseline) {
     const after = byName.get(before.name);
@@ -192,14 +303,20 @@ export function compareTools(baseline, candidate) {
         JSON.stringify(canonical(withoutDialect(before[key]))) === JSON.stringify(canonical(withoutDialect(after[key])));
       if (sameContent) {
         dialects.push(`tool "${before.name}" ${key}: ${before[key]?.$schema ?? 'none'} → ${after[key]?.$schema ?? 'none'}`);
-      } else {
-        breaking.push(`tool "${before.name}" has a different ${key}`);
+        continue;
       }
+      if (before[key] !== undefined && after[key] === undefined) {
+        breaking.push(`tool "${before.name}" has a different ${key}: removed`);
+        continue;
+      }
+      const changes = schemaChanges(before[key], after[key], key === 'inputSchema' ? 'input' : 'output');
+      for (const c of changes.breaking) breaking.push(`tool "${before.name}" has a different ${key}: ${c}`);
+      for (const c of changes.minor) minors.push(`tool "${before.name}" ${key}: ${c}`);
     }
   }
   const known = new Set(baseline.map((tool) => tool.name));
   const additions = candidate.filter((tool) => !known.has(tool.name)).map((tool) => tool.name);
-  return { breaking, additions, declared, dialects };
+  return { breaking, additions, declared, dialects, minors };
 }
 
 async function inspect(spec) {
@@ -232,8 +349,9 @@ async function main(argv) {
   if (!baselineSpec) return EXIT.ok;
 
   const baseline = await inspect(baselineSpec);
-  const { breaking, additions, declared, dialects } = compareTools(baseline.tools, candidate.tools);
+  const { breaking, additions, declared, dialects, minors } = compareTools(baseline.tools, candidate.tools);
   for (const name of additions) console.log(`new tool (a minor): ${name}`);
+  for (const change of minors) console.log(`additive schema change (a minor): ${change}`);
   for (const name of declared) console.log(`now declares an outputSchema (a minor): ${name}`);
   if (dialects.length > 0) {
     console.log(`same schemas, another JSON Schema dialect (${dialects.length} of them) — say so in the changelog:`);

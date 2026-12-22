@@ -91,6 +91,7 @@ const FLOOR_TOOLS = [
   'dependency_calls',
   'describe_sink',
   'describe_source',
+  'diff_stable_ids',
   'explain_finding',
   'find_callees',
   'find_callers',
@@ -105,7 +106,7 @@ const FLOOR_TOOLS = [
 ];
 
 describe('the built bin over stdio', () => {
-  it('completes a handshake and lists the 17 floor tools', async () => {
+  it('completes a handshake and lists the 18 floor tools', async () => {
     const { responses } = await exchange([INITIALIZE, INITIALIZED, TOOLS_LIST]);
 
     const init = responses.find((r) => r.id === 1);
@@ -185,6 +186,6 @@ describe('the built library entry', () => {
       { timeout: 30_000, stdio: 'pipe' },
     ).toString();
 
-    expect(out).toBe('17');
+    expect(out).toBe('18');
   }, 60_000);
 });

@@ -226,6 +226,7 @@ describe('a server with allowed roots', () => {
     ['find_dead_code', 'project_root', () => outside],
     ['find_dead_code', 'project_root', () => join(project, 'escape-link')],
     ['removal_reach', 'project_root', () => outside],
+    ['diff_stable_ids', 'project_root', () => outside],
     ['analyze_dependencies', 'project_root', () => outside],
     ['analyze_dependencies', 'project_root', () => join(project, 'escape-link')],
     ['refresh', 'project_root', () => outside],
@@ -238,6 +239,7 @@ describe('a server with allowed roots', () => {
       find_callees: { symbol: 'a.B.c' },
       dependency_calls: { artifact: 'g:a:1' },
       removal_reach: { baseline_root: project },
+      diff_stable_ids: { baseline_root: project },
     };
     const r = (await client.callTool({
       name,

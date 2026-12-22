@@ -6,6 +6,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`diff_stable_ids`**: two checked-out trees compared by stable declaration
+  id (`ids@0.1`), through circle-ir's `diffStableIds` with `detectMoves`:
+  `changed[]` (body hash, `before` and `after`), `added[]`, `removed[]`,
+  `moved[]` (`moved`, `renamed`, `moved-renamed`, `signature-changed`, with
+  evidence), `renamed[]` (the `renamed` and `moved-renamed` pairs again),
+  `moveCandidates[]`, a `summary` of every count, and `partialFiles`
+  per side. Same inputs as `removal_reach` but `root_kinds`. TypeScript,
+  JavaScript, Java, Python, Go. With an `outputSchema`; read-only.
+- **`list_entry_points` serves the entry-point index** (`entry-index@0.1`),
+  as `cognium entries -f json` gives it, beside the existing fields:
+  top-level `scheme` and `entryIndexDigest` (the digest `find_dead_code`
+  reports), and an `index` object with every entry by declaration id (`decl`),
+  kind, certainty, `route { method, path }` and `mounts` for routes, `guards`,
+  plus `summary`, `byCertainty`, `unresolvedRegistrations`, `partial`,
+  `partialFiles`. A scan route that is the same registration gains `decl` and
+  `certainty`. `index.entries` is cut at 500 (`index.truncated`). Where the index cannot be built, `indexUnavailable` says
+  why. The input schema and every existing output field are unchanged.
+
+One new tool, and new optional output fields on `list_entry_points`. No
+existing field is removed or changed.
+
+### Consumer Impact
+
+- `list_entry_points` now builds the engine's call graph as well as the scan,
+  so a call takes longer on a large tree. Its answer gains fields, and every
+  existing field keeps its value.
+
 ## [1.1.5] - 2026-12-20
 
 Tested against `circle-ir` **4.28.0** (pin moved from 4.27.0). No tool, input
