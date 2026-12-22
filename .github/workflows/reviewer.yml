@@ -1,0 +1,121 @@
+# reviewer — a second identity between the change and the merge.
+#
+# Many pull requests here are written by coding agents under a maintainer's account, and GitHub
+# refuses a review on your own pull request. A workflow runs as `github-actions[bot]`, a different
+# identity, so it can post a real review, and GitHub ties that review to the commit it was given
+# on: a later push makes it stale with nobody having to remember.
+#
+# It is ONE model call with the diff in it, not an agent: it cannot open other files or run tests,
+# and every review says so in a footer. See .github/reviewer/README.md.
+#
+# HARDENING. This repository is public, so this workflow is written for a hostile pull request:
+#   - `pull_request_target`, so the provider key is available. That event runs this file and the
+#     script AS THEY ARE ON THE BASE BRANCH, so a pull request cannot swap in a self-approving one.
+#   - The checkout is the base commit (`github.sha` on this event) and never the head. Nothing from
+#     the pull request is installed, built or run; the diff is read over the REST API as text.
+#   - Only pull requests whose head branch is in this repository are reviewed. A fork's pull
+#     request gets a note in the summary and no verdict (`eligible.mjs`, which `review.mjs` repeats).
+#     Drafts are skipped until they are marked ready.
+#   - GitHub-hosted runner, least privilege, `persist-credentials: false`, and no secret but the
+#     provider key and `GITHUB_TOKEN`, each given only to the step that uses it.
+#   - No `${{ }}` expression carrying author-written text is ever put into a `run:` script.
+name: reviewer
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+# `contents: read` for the base checkout and the diff; `pull-requests: write` to post the review.
+# `checks: read` and `statuses: read` are for one thing: before posting an approval, review.mjs reads
+# the check runs and commit statuses on the head and refuses to approve one that is red or not
+# finished. Nothing here can write code.
+permissions:
+  contents: read
+  pull-requests: write
+  checks: read
+  statuses: read
+
+concurrency:
+  # one review per PR at a time; a new push supersedes a review of the old head
+  group: reviewer-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: review
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    # The review waits up to 20 minutes for the head's checks before it approves.
+    timeout-minutes: 35
+
+    steps:
+      # The base commit, explicitly: on `pull_request_target`, `github.sha` is the tip of the base
+      # branch. Never `github.event.pull_request.head.*`, and never `refs/pull/*/merge`.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # Forks are not reviewed: their pull request gets this note in the check summary and no bot
+      # verdict, and a maintainer reviews it. Reads only the event payload; no secret. The two steps
+      # that see a secret repeat the same-repository condition, so neither runs if this step is
+      # edited wrongly, and review.mjs checks it a third time against the pull request itself.
+      - name: Who is reviewed?
+        id: who
+        run: node .github/reviewer/eligible.mjs
+
+      # A missing key ends this job RED. A check that says passed when no review happened is the
+      # failure this job exists to prevent. No review is not a pass; the fix is one secret.
+      - name: Is the reviewer configured?
+        if: steps.who.outputs.review == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PROVIDER: ${{ vars.REVIEWER_PROVIDER || 'meta' }}
+          KEY: ${{ vars.REVIEWER_PROVIDER == 'grok' && secrets.GROK_KEY || vars.REVIEWER_PROVIDER != 'grok' && secrets.META_KEY || '' }}
+        run: |
+          case "$PROVIDER" in
+            meta) secret=META_KEY ;;
+            grok) secret=GROK_KEY ;;
+            *) echo "::error::the repository variable REVIEWER_PROVIDER is '$PROVIDER'; it must be meta or grok, so no review was posted"; exit 1 ;;
+          esac
+          if [ -z "${KEY:-}" ]; then
+            {
+              echo "### reviewer outcome: not-configured"
+              echo
+              echo "\`$secret\` is not set on this repository, so no review could be posted and this"
+              echo "check is red. It is red because nothing reviewed this pull request — not because"
+              echo "anything is wrong with it. Set the secret, or drop this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::$secret is not set, so no review was posted; a check cannot be green with no review behind it"
+            exit 1
+          fi
+
+      - name: Review
+        if: steps.who.outputs.review == 'true' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          # WHICH MODEL REVIEWS IS A SETTING, not a change to this file. Repository variables, all
+          # optional:
+          #   REVIEWER_PROVIDER   `meta` (the default) or `grok`: picks the address AND its key
+          #                       together, so no setting can send one company's key to another's address
+          #   REVIEWER_MODEL      default `muse-ember-1.0`, or `grok-4.7` for grok
+          #   REVIEWER_EFFORT     default none, or `medium` for grok
+          MODEL_URL: ${{ vars.REVIEWER_PROVIDER == 'grok' && 'https://api.x.ai/v1/chat/completions' || 'https://api.meta.ai/v1/chat/completions' }}
+          MODEL_NAME: ${{ vars.REVIEWER_MODEL || (vars.REVIEWER_PROVIDER == 'grok' && 'grok-4.7' || 'muse-ember-1.0') }}
+          MODEL_EFFORT: ${{ vars.REVIEWER_EFFORT || (vars.REVIEWER_PROVIDER == 'grok' && 'medium' || '') }}
+          # a long answer from a reasoning model is streamed, and may take 10 minutes
+          MODEL_STREAM: ${{ vars.REVIEWER_PROVIDER == 'grok' && '1' || '' }}
+          MODEL_TIMEOUT_MS: ${{ vars.REVIEWER_PROVIDER == 'grok' && '600000' || '300000' }}
+          MODEL_KEY: ${{ vars.REVIEWER_PROVIDER == 'grok' && secrets.GROK_KEY || vars.REVIEWER_PROVIDER != 'grok' && secrets.META_KEY || '' }}
+          # the Actions identity: what lets the review be posted on a maintainer's own pull request
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # `| tee` returns TEE's exit code; pipefail restores the script's, so a reviewer that dies
+          # cannot end green.
+          set -o pipefail
+          node .github/reviewer/review.mjs 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
