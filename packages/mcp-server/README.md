@@ -489,7 +489,12 @@ export default {
 ```
 
 Set `COGNIUM_MCP_MODULES` to a comma-separated list of specifiers to control
-what is looked for, or to `none` to look for nothing.
+what is looked for, or to `none` to look for nothing. Each specifier must be a
+bare npm package specifier, resolved from `node_modules` next to the server:
+`pkg`, `@scope/pkg`, or either with a subpath such as `pkg/mcp`. A URL
+(`file:`, `data:`, `http:`, `https:`, `node:`…), an absolute or relative path,
+a `.` or `..` segment, whitespace, or a Node built-in name is refused without
+being imported, and reported like any other refused module.
 
 **The server comes up either way.** A module that is absent, broken, wrongly
 shaped or built against a different `circle-ir` minor is refused on one line of
@@ -510,7 +515,7 @@ A module that throws while registering is reported the same way.
 
 | Variable | Effect |
 |---|---|
-| `COGNIUM_MCP_MODULES` | Which module specifiers to look for. `none` disables. |
+| `COGNIUM_MCP_MODULES` | Which module specifiers to look for: bare npm package names, comma-separated. Paths and URLs are refused. `none` disables. |
 | `COGNIUM_MCP_ALLOWED_ROOTS` | The directories tools may read, `:`-separated (`;` on Windows), narrowed to the client's MCP roots when it sends them. Unset: only the client's MCP roots, and with none every path is refused (never the working directory). `*` turns confinement off. |
 | `COGNIUM_ENDPOINT` | An opaque endpoint passed through to modules. The server never parses or connects to it. |
 | `COGNIUM_LICENSE` | A licence token, verified offline. Also read from `$COGNIUM_CONFIG_DIR/license`, default `~/.cognium/license`. |
