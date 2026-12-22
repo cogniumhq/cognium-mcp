@@ -2,21 +2,19 @@
 
 MIT-licensed plugin for **cognium-dev**, the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net), from [Cognium Labs](https://cognium.dev). After install, the model can run deterministic taint analysis through [`@cognium/mcp-server`](https://www.npmjs.com/package/@cognium/mcp-server), explain findings, and propose sanitizer-backed **defensive** fixes.
 
-This package is **authored** in this repository, next to the MCP server it drives. It is **not** listed on Cursor Marketplace, Claude’s community directory, or OpenAI’s plugin directory until someone submits it.
+This package is **authored** in this repository, next to the MCP server it drives. A directory or marketplace listing does not follow `main`: a new plugin version reaches a listing only when it is submitted again. [RELEASING.md](../../RELEASING.md#anthropics-plugin-directory) has the steps for Anthropic's plugin directory.
 
 - Homepage: https://cognium.dev
 - Repository: https://github.com/cogniumhq/cognium-mcp
 - License: **MIT** (public-repo-friendly; not GPL)
-- Identifier: `cognium-dev` (v0.1.1)
+- Identifier: `cognium-dev` (Claude Code manifest 0.2.4, Cursor manifest 0.1.4)
 - Logotype (1:1 SVG, solid `#0B1220` plate): [`assets/logo.svg`](./assets/logo.svg)
 
-After this lands on `main`, the raw GitHub URL for marketplace forms is:
+The raw GitHub URL for marketplace forms is:
 
 ```
 https://raw.githubusercontent.com/cogniumhq/cognium-mcp/main/plugins/cognium-dev/assets/logo.svg
 ```
-
-That URL 404s until the plugin is merged to `main`.
 
 ## What you get
 
@@ -42,6 +40,8 @@ Languages: Java, JavaScript, TypeScript, Python, Go, Rust, Bash, HTML.
 This is a **defensive** SAST plugin. Skills, rules, agents, and commands help you scan, explain, triage, and remediate. They do not include exploit steps, payloads, or attack procedures.
 
 Cursor and Claude Code both start the **stdio** MCP server. OpenAI ChatGPT does not accept local stdio; see [openai/README.md](./openai/README.md).
+
+**A local stdio server limits where the plugin can be listed, not which clients can use it.** Any client that starts local processes runs the same `npx` command; the [server README](../../packages/mcp-server/README.md#client-configuration) has the set-up for Claude Desktop, Claude Code, Cursor, VS Code, Codex CLI, Gemini CLI, Zed and Cline. A directory that only accepts a hosted HTTPS endpoint, such as OpenAI's, can list the skills but not the tools until a public endpoint exists. Anthropic's plugin directory accepts the stdio server: the Claude Code manifest declares `registry.npmjs.org`, the one host `npx` reaches to fetch the pinned server.
 
 ## The `find_callers` suggestion (Claude Code)
 
@@ -166,17 +166,12 @@ Claude Code reads [`.claude-plugin/marketplace.json`](../../.claude-plugin/marke
 
 Requires **Node.js ≥ 20.19.0** so `npx` can start `@cognium/mcp-server`.
 
-Community directory (not the invite-only official catalog):
+Anthropic's plugin directory lists the plugin separately from this marketplace. Submission steps are in [RELEASING.md](../../RELEASING.md#anthropics-plugin-directory); pull requests to `anthropics/claude-plugins-official` are not a submission route. Official docs: https://code.claude.com/docs/en/plugins and https://code.claude.com/docs/en/plugin-marketplaces
 
-- https://platform.claude.com/plugins/submit
-- https://claude.ai/admin-settings/directory/submissions/plugins/new
-
-`claude-plugins-official` is invite-only / Anthropic-curated. Submit to the **community** directory. Official docs: https://code.claude.com/docs/en/plugins and https://code.claude.com/docs/en/plugin-marketplaces
-
-Validate locally (Claude Code CLI):
+Validate locally (Claude Code CLI), the way the directory does:
 
 ```bash
-claude plugin validate ./plugins/cognium-dev
+claude plugin validate ./plugins/cognium-dev --profile directory --strict
 claude plugin validate .
 ```
 
@@ -190,22 +185,30 @@ Guide: https://developers.openai.com/plugins/guides/submit-claude-plugin
 
 ## MCP tools
 
+The pinned server serves eighteen tools; the [server README](../../packages/mcp-server/README.md#tools) describes each.
+
 | Tool | Purpose |
 | ---- | ------- |
 | `scan` | Polyglot SAST on a file or directory |
 | `explain_finding` | CWE metadata, remediation, sanitizer suggestions |
 | `taint_paths` | Cross-file taint flows |
-| `list_entry_points` | Attacker-reachable handlers |
+| `list_entry_points` | Attacker-reachable handlers, and the engine's entry-point index |
 | `list_reachable_sinks` | Sinks with a confirmed taint flow |
 | `attack_surface_summary` | Entry points × sinks × taint paths |
 | `check_sanitizer` | Whether a function is a cataloged sanitizer |
 | `describe_sink` / `describe_source` | Canonical sink or source category |
 | `find_similar` | Same `rule_id` / sink type elsewhere |
-| `refresh` | Invalidate the analysis cache |
+| `find_callers` / `find_callees` | Who calls a method, and what it calls, each with a resolution tier (Java) |
+| `dependency_calls` | Every call into a Maven dependency, and the tests that reach it (Java) |
+| `find_dead_code` | Per declaration: live, may be live, or dead |
+| `removal_reach` | What reached each declaration a change removes |
+| `diff_stable_ids` | Declarations changed, added, removed or moved between two trees |
+| `analyze_dependencies` | Known advisories in resolved dependencies, against an OSV snapshot you supply |
+| `refresh` | Invalidate the analysis cache; the one tool that is not `readOnlyHint: true` |
 
 ## Submit checklists
 
-This PR authors the plugin. It does **not** publish listings.
+This repository authors the plugin. Merging does **not** publish or update a listing.
 
 ### Cursor
 
@@ -220,15 +223,16 @@ https://cursor.com/marketplace/publish
 
 Copy-ready Cursor form values are in the pull request description.
 
-### Claude Code (community)
+### Anthropic's plugin directory
 
-https://platform.claude.com/plugins/submit · https://claude.ai/admin-settings/directory/submissions/plugins/new
+Steps: [RELEASING.md](../../RELEASING.md#anthropics-plugin-directory)
 
 - [x] `.claude-plugin/plugin.json` (only `plugin.json` inside `.claude-plugin/`)
 - [x] `.mcp.json` pinned via `"mcpServers": "./.mcp.json"`
 - [x] Repo-root `.claude-plugin/marketplace.json` (`name`: `cognium`, source `./plugins/cognium-dev`)
-- [ ] `claude plugin validate` on a machine with the CLI
-- [ ] Community submit (not `claude-plugins-official`)
+- [x] `network.hosts` names every host the plugin reaches (`registry.npmjs.org`)
+- [ ] `claude plugin validate ./plugins/cognium-dev --profile directory --strict` for the version being submitted
+- [ ] Submit that version from the developer portal
 
 ### OpenAI
 

@@ -1,6 +1,6 @@
 # @cognium/mcp-server
 
-MCP server for [cognium](https://www.npmjs.com/package/cognium), the open-source checking engine: deterministic static-analysis (SAST) tools and reference resources for coding agents (Claude Code, Cursor, Claude Desktop). The engine is the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net); its core library is [circle-ir](https://www.npmjs.com/package/circle-ir).
+MCP server for [cognium](https://www.npmjs.com/package/cognium), the open-source checking engine: deterministic static-analysis (SAST) tools and reference resources for coding agents (Claude Code, Cursor, Claude Desktop, VS Code, Codex CLI, Gemini CLI, Zed, Cline). The engine is the open-source checking engine behind [Cognium Autonomous Loop](https://cognium.net); its core library is [circle-ir](https://www.npmjs.com/package/circle-ir).
 
 Ships every deterministic capability of circle-ir — polyglot taint analysis, cross-file taint paths, entry-point enumeration, CWE metadata, sanitizer lookups — as MCP tool calls that an LLM can chain without ever guessing at the SAST engine's internal state.
 
@@ -90,6 +90,118 @@ Add to `~/.cursor/mcp.json`:
 When Cursor sends no MCP roots, or declares them and does not answer `roots/list`, add the `env` entry from the Claude Desktop example and replace the example directory with your project directory. Roots the client does send only narrow that directory.
 
 The [cognium-dev plugin](../../plugins/cognium-dev) starts this same command for Cursor (`mcp.json`) and Claude Code (`.mcp.json`) and relies on the MCP roots those hosts supply, so those files set no `COGNIUM_MCP_ALLOWED_ROOTS`. When a host supplies none, add the `env` entry there and replace the example directory with your project directory. The plugin also ships skills, rules, commands, and a SAST reviewer agent.
+
+### Other clients
+
+Each client below starts the server over stdio. None of their MCP docs says the
+set-up shown sends MCP roots, so every example sets
+`COGNIUM_MCP_ALLOWED_ROOTS`. If a client does send roots, they only narrow the
+variable, so the directory you scan has to lie inside it. Replace
+`/absolute/path/to/your/project` with your project directory. On Windows, write
+a Windows path and escape each backslash (`C:\\absolute\\path\\to\\your\\project`);
+several directories are separated by `:` on macOS and Linux and by `;` on
+Windows.
+
+#### VS Code (GitHub Copilot)
+
+Add to `.mcp.json` at the workspace root, or to `~/.copilot/mcp-config.json`
+(`$COPILOT_HOME/mcp-config.json` when `COPILOT_HOME` is set) for every
+workspace:
+
+```json
+{
+  "mcpServers": {
+    "cognium": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@cognium/mcp-server"],
+      "env": {
+        "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project"
+      }
+    }
+  }
+}
+```
+
+VS Code's docs do not say which MCP roots a Copilot connection receives, so
+keep the variable. An existing editor-managed `.vscode/mcp.json` (top-level key
+`servers`, same `type`, `command`, `args` and `env` fields) still works until
+VS Code removes that format; that client sends the workspace folders as MCP
+roots.
+
+#### Codex CLI
+
+```bash
+codex mcp add cognium --env COGNIUM_MCP_ALLOWED_ROOTS=/absolute/path/to/your/project -- npx -y @cognium/mcp-server
+```
+
+That writes the entry to `~/.codex/config.toml`. To write it by hand, there or
+in a trusted project's `.codex/config.toml`:
+
+```toml
+[mcp_servers.cognium]
+command = "npx"
+args = ["-y", "@cognium/mcp-server"]
+
+[mcp_servers.cognium.env]
+COGNIUM_MCP_ALLOWED_ROOTS = "/absolute/path/to/your/project"
+```
+
+#### Gemini CLI
+
+Add to the project's `.gemini/settings.json`, or to `~/.gemini/settings.json`
+for every project:
+
+```json
+{
+  "mcpServers": {
+    "cognium": {
+      "command": "npx",
+      "args": ["-y", "@cognium/mcp-server"],
+      "env": {
+        "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project"
+      }
+    }
+  }
+}
+```
+
+#### Zed
+
+Add under `context_servers` in Zed's settings file (the
+`zed: open settings file` action opens it):
+
+```json
+"context_servers": {
+  "cognium": {
+    "command": "npx",
+    "args": ["-y", "@cognium/mcp-server"],
+    "env": {
+      "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project"
+    }
+  }
+}
+```
+
+#### Cline
+
+In the Cline panel, open **MCP Servers**, then **Configure** and
+**Configure MCP Servers**, which opens `cline_mcp_settings.json`. The Cline
+CLI reads `~/.cline/data/settings/cline_mcp_settings.json`. Add:
+
+```json
+{
+  "mcpServers": {
+    "cognium": {
+      "command": "npx",
+      "args": ["-y", "@cognium/mcp-server"],
+      "env": {
+        "COGNIUM_MCP_ALLOWED_ROOTS": "/absolute/path/to/your/project"
+      }
+    }
+  }
+}
+```
 
 ## Tools
 

@@ -51,6 +51,15 @@ existing field is removed or changed.
   `package.json` (`name` = `mcpName`, package and version) and inside the
   registry's limits.
 
+### Documentation
+
+- **Set-up for five more clients**: VS Code (GitHub Copilot), Codex CLI,
+  Gemini CLI, Zed and Cline, each in the format its own MCP docs give. None
+  of those docs says the set-up shown sends MCP roots, so each example sets
+  `COGNIUM_MCP_ALLOWED_ROOTS` (#57).
+- A test holds every built-in tool count the READMEs state, and the plugin
+  README's tool table, to `tools/list` (#57).
+
 ### Consumer Impact
 
 - `list_entry_points` now builds the engine's call graph as well as the scan,

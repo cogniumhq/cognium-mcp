@@ -5,6 +5,15 @@ All notable changes to the Cognium SAST plugin (`cognium-dev`) are documented in
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+Documentation only; neither manifest version changes.
+
+### Changed
+
+- **The README catches up with 0.2.4.** It gives both manifest versions, lists all eighteen tools the pinned server serves (it listed eleven), points to [RELEASING.md](../../RELEASING.md#anthropics-plugin-directory) for Anthropic's plugin directory instead of the old community-directory forms, and validates with `--profile directory --strict`.
+- **What a local stdio server limits.** It limits where the plugin can be listed, not which clients can use it: a directory that only accepts a hosted HTTPS endpoint (OpenAI's) can take the skills but not the tools, while Anthropic's directory and every local client start the same `npx` command.
+
 ## [0.2.4] - 2026-12-22
 
 Claude Code manifest 0.2.4. The Cursor manifest stays at 0.1.4.
@@ -42,6 +51,14 @@ Claude Code manifest 0.2.1, Cursor manifest 0.1.2.
 ### Fixed
 
 - The MCP file section states that Cursor and Claude Code supply MCP roots, and shows `COGNIUM_MCP_ALLOWED_ROOTS` for a host that sends none. The shipped `mcp.json` and `.mcp.json` still name no directory.
+
+## [0.2.0] - 2026-10-03
+
+Claude Code manifest 0.2.0. The Cursor manifest stays at 0.1.1.
+
+### Added
+
+- **The `find_callers` suggestion** (Claude Code only). After a `Read` or `Grep` whose output names a Java method declaration, a `PostToolUse` hook adds one line of context suggesting `find_callers` for that method, once per method per session. It only suggests: it calls no tool and changes nothing. Turn it off with the **Suggest find_callers after reading Java** option in `/config`, or `COGNIUM_SUGGEST_FIND_CALLERS=off` outside the plugin.
 
 ## [0.1.1] - 2026-10-02
 

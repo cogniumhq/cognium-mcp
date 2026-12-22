@@ -135,6 +135,33 @@ describe('annotations', () => {
     ]);
   });
 
+  it('match every built-in tool count the READMEs state (#57)', async () => {
+    const { tools } = await client.listTools();
+    const docs = ['../README.md', '../../../README.md'].map((rel) =>
+      readFileSync(fileURLToPath(new URL(rel, import.meta.url)), 'utf8'),
+    );
+    // "eighteen built-in tools", "the eighteen tools above", "eighteen
+    // deterministic static-analysis tools": a count of the built-in tools,
+    // wherever a line break falls inside the phrase.
+    const phrase = new RegExp(
+      `\\b(${NUMBER_WORDS.join('|')})\\s+(?:built-in\\s+tools|tools\\s+above|deterministic\\s+static-analysis\\s+tools)`,
+      'gi',
+    );
+    const counts = docs.flatMap((text) => [...text.matchAll(phrase)].map((m) => NUMBER_WORDS.indexOf(m[1].toLowerCase())));
+    expect(counts.length, 'the READMEs state the built-in tool count').toBeGreaterThan(0);
+    expect(new Set(counts)).toEqual(new Set([tools.length]));
+  });
+
+  it('are all named in the plugin README tool table (#57)', async () => {
+    const { tools } = await client.listTools();
+    const readme = readFileSync(
+      fileURLToPath(new URL('../../../plugins/cognium-dev/README.md', import.meta.url)),
+      'utf8',
+    );
+    const table = readme.slice(readme.indexOf('## MCP tools'));
+    for (const tool of tools) expect(table, tool.name).toContain(`\`${tool.name}\``);
+  });
+
   it('are true: no call writes, deletes or touches a file in the project', async () => {
     const before = snapshot(root);
     for (const [name, args] of callsFor(root)) {
