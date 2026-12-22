@@ -10,6 +10,18 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Fixed
+
+- The `→ Fix:` advice in text output names the finding's own ecosystem's APIs
+  (#89). A JavaScript or TypeScript `command_injection` finding is told to use
+  `execFile()`/`spawn()` with an argument array and no shell, Python
+  `subprocess.run([...])` with `shell=False`, Go `exec.Command` with separate
+  arguments; Java keeps `ProcessBuilder`. `sql_injection`, `xxe`,
+  `deserialization` and `weak_random`, which also named Java APIs, follow the
+  same rule. Any other language gets ecosystem-neutral wording. The language
+  comes from the file extension (for a cross-file path, the sink's file). A
+  finding's own `fix` still takes precedence; JSON and SARIF are unchanged.
+
 ## [5.2.1] - 2026-12-20
 
 Tested against `circle-ir` **4.28.0**, `@cognium/mcp-server` **1.1.5** and
