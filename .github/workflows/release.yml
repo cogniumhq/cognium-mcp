@@ -152,3 +152,48 @@ jobs:
       - name: Publish with provenance
         working-directory: ${{ runner.temp }}/package
         run: npm publish "./$TARBALL" --provenance --access public --tag "$DIST_TAG"
+
+  registry:
+    name: publish to the MCP Registry
+    needs: [verify, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Lists the release in the official MCP Registry (registry.modelcontextprotocol.io)
+    # as io.github.cogniumhq/cognium. The registry checks that the npm tarball's
+    # package.json carries the same `mcpName`, so this runs after npm publish.
+    # Authenticates with GitHub OIDC; no secret is stored.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Pinned release and checksum: this job holds id-token: write, so it never
+      # runs a binary nobody reviewed. To move it, change both values together;
+      # the sha256 is in that release's registry_<version>_checksums.txt.
+      - name: Install mcp-publisher
+        env:
+          MCP_PUBLISHER_VERSION: v1.8.41
+          MCP_PUBLISHER_SHA256: 19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821
+        run: |
+          curl -fsSL -o mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  mcp-publisher.tar.gz" | sha256sum --check --strict
+          tar xzf mcp-publisher.tar.gz mcp-publisher
+          rm mcp-publisher.tar.gz
+
+      - name: Set the release version in server.json
+        working-directory: packages/mcp-server
+        run: |
+          jq --arg v "$VERSION" '.version = $v | .packages[0].version = $v' server.json > server.tmp
+          mv server.tmp server.json
+
+      - name: Log in with GitHub OIDC
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish
+        working-directory: packages/mcp-server
+        run: ../../mcp-publisher publish

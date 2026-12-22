@@ -2285,7 +2285,8 @@ function parseMaxProjectSourceChars(raw: unknown): number | undefined {
 // The second argument, where a parser takes it, receives notes about input it read
 // in a best-effort way (e.g. an unterminated XML comment); `sbom` prints them to stderr.
 const SBOM_MANIFESTS: Record<string, (content: string, warn?: (message: string) => void) => Dependency[]> = {
-  'package.json': parseNpmDependencies,
+  // circle-ir 4.28.0: the second parameter is a pnpm-workspace.yaml text (catalog: specifiers), not a warn callback.
+  'package.json': (c) => parseNpmDependencies(c),
   'package-lock.json': parseNpmLockDependencies,
   'npm-shrinkwrap.json': parseNpmLockDependencies,
   'pnpm-lock.yaml': parsePnpmLockDependencies,

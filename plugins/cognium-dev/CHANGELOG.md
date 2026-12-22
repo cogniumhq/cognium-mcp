@@ -5,6 +5,14 @@ All notable changes to the Cognium SAST plugin (`cognium-dev`) are documented in
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] - 2026-12-22
+
+Claude Code manifest 0.2.3, Cursor manifest 0.1.4.
+
+### Changed
+
+- **Display name and descriptions.** The plugin is listed as "Cognium" (was "Cognium SAST"), and the plugin and marketplace descriptions describe cognium, the open-source checking engine behind Cognium Autonomous Loop. The MCP server pin (`@cognium/mcp-server@1.1.3`), tools and behaviour are unchanged.
+
 ## [0.2.2] - 2026-12-08
 
 Claude Code manifest 0.2.2, Cursor manifest 0.1.3.

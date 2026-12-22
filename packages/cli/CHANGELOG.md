@@ -10,6 +10,22 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.2.1] - 2026-12-20
+
+Tested against `circle-ir` **4.28.0**, `@cognium/mcp-server` **1.1.5** and
+`@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
+moves from 4.27.0 to 4.28.0, a new minor: an optional `circle-ir-ai` module
+built on 4.27 (4.55.x and earlier) is refused at load; install the one built on
+4.28. circle-ir 4.28.0 adds the CWE-307 login rate-limit rule and fixes several
+false positives (see the circle-ir changelog), so scan results can differ.
+
+### Changed
+
+- A file with a line over 10,000 characters (including a one-line minified
+  file) is reported `partial` in the per-file status, with the reason, instead
+  of `whole`: circle-ir blanks such a line before parsing, and 4.28.0 now says so
+  (cognium-dev#1628).
+
 ## [5.2.0] - 2026-12-11
 
 Tested against `circle-ir` **4.27.0**, `@cognium/mcp-server` **1.1.4** and

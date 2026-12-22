@@ -5,15 +5,15 @@
     "email": "hello@cognium.net"
   },
   "metadata": {
-    "description": "Official Cursor plugins for Cognium SAST (cognium-dev / circle-ir).",
-    "version": "0.1.3",
+    "description": "Official Cursor plugin for cognium, the open-source checking engine behind Cognium Autonomous Loop.",
+    "version": "0.1.4",
     "pluginRoot": "plugins"
   },
   "plugins": [
     {
       "name": "cognium-dev",
       "source": "cognium-dev",
-      "description": "Deterministic SAST for Cursor: scan the workspace, triage taint paths, and propose sanitizer-backed fixes via @cognium/mcp-server."
+      "description": "Deterministic static analysis for Cursor: scan the workspace, triage taint paths and propose defensive fixes, via @cognium/mcp-server."
     }
   ]
 }

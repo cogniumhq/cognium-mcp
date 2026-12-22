@@ -57,11 +57,13 @@ describe('per-file status (contract §4.3)', () => {
     expect(j.files[0].line).toBe(2);
     expect(j.summary.partialFiles).toBe(1);
   });
-  it('a line over 10,000 characters is analysed', () => {
-    expect(statusOf('longline').files[0].status).toBe('whole');
+  // circle-ir 4.28.0 (cognium-dev#1628): a line over 10,000 characters is blanked before parsing, and
+  // the file now says so with a `partial` status instead of reading `whole`.
+  it('a line over 10,000 characters is blanked and the file reads partial', () => {
+    expect(statusOf('longline').files[0].status).toBe('partial');
   });
-  it('a one-line minified file is analysed', () => {
-    expect(statusOf('minified').files[0].status).toBe('whole');
+  it('a one-line minified file over 10,000 characters reads partial', () => {
+    expect(statusOf('minified').files[0].status).toBe('partial');
   });
   it('a syntax error inside an HTML <script> is reported, not failed', () => {
     // Known gap (recorded in CHANGELOG 5.0.0): circle-ir 4.24 does not yet
@@ -90,7 +92,7 @@ describe('output (contract §4.5)', () => {
   });
   it('JSON reports the version', () => {
     const j = JSON.parse(cognium(['scan', join(FIX, 'clean'), '-f', 'json', '-q']).stdout);
-    expect(j.version).toBe('5.2.0');
+    expect(j.version).toBe('5.2.1');
   });
 });
 
