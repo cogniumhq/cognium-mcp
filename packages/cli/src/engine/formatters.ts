@@ -2,7 +2,7 @@
  * Output formatters for CLI results
  */
 
-import { isAbsolute, relative, sep } from 'node:path';
+import { extname, isAbsolute, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { colors } from './utils/colors.js';
 import { termSafe } from './utils/term-safe.js';
@@ -429,7 +429,7 @@ export const SINK_CWE: Record<SinkType, string> = {
 const VULNERABILITY_HELP: Record<string, { description: string; fix: string }> = {
   sql_injection: {
     description: 'User input is used in SQL query without sanitization',
-    fix: 'Use PreparedStatement with parameterized queries instead of string concatenation'
+    fix: 'Use parameterized queries with the values bound separately instead of string concatenation'
   },
   nosql_injection: {
     description: 'User input is used in NoSQL query without sanitization',
@@ -437,7 +437,7 @@ const VULNERABILITY_HELP: Record<string, { description: string; fix: string }> =
   },
   command_injection: {
     description: 'User input is used in system command without sanitization',
-    fix: 'Avoid Runtime.exec() with user input. Use ProcessBuilder with argument arrays instead'
+    fix: 'Do not build a shell command from user input. Run the program directly with its arguments as a separate list, without a shell, and check the input against an allowlist'
   },
   path_traversal: {
     description: 'User input is used in file path without validation',
@@ -449,11 +449,11 @@ const VULNERABILITY_HELP: Record<string, { description: string; fix: string }> =
   },
   xxe: {
     description: 'XML parser may process external entities from untrusted input',
-    fix: 'Disable external entity processing in XML parsers (setFeature("external-general-entities", false))'
+    fix: 'Disable external entity and DTD processing in the XML parser'
   },
   deserialization: {
     description: 'Untrusted data is deserialized which can lead to remote code execution',
-    fix: 'Avoid deserializing untrusted data. Use safe formats like JSON instead of Java serialization'
+    fix: 'Avoid deserializing untrusted data with a format that can create arbitrary types. Use a data-only format such as JSON and validate the result'
   },
   ldap_injection: {
     description: 'User input is used in LDAP query without sanitization',
@@ -485,7 +485,7 @@ const VULNERABILITY_HELP: Record<string, { description: string; fix: string }> =
   },
   weak_random: {
     description: 'Cryptographically weak random number generator used for security purposes',
-    fix: 'Use SecureRandom instead of Random for security-sensitive operations'
+    fix: 'Use a cryptographically secure random number generator for security-sensitive values'
   },
   weak_hash: {
     description: 'Weak hashing algorithm (MD5, SHA1) used for security purposes',
@@ -703,6 +703,72 @@ const VULNERABILITY_HELP: Record<string, { description: string; fix: string }> =
   },
 };
 
+/**
+ * The ecosystem whose APIs a fix may name, from the finding's file extension.
+ * TypeScript shares JavaScript's runtime APIs. A file in any other language
+ * gets the ecosystem-neutral text in `VULNERABILITY_HELP` (#89).
+ */
+export type FixEcosystem = 'java' | 'javascript' | 'python' | 'go';
+
+const FIX_ECOSYSTEM_BY_EXTENSION: Record<string, FixEcosystem> = {
+  '.java': 'java',
+  '.js': 'javascript', '.jsx': 'javascript', '.mjs': 'javascript', '.cjs': 'javascript',
+  '.ts': 'javascript', '.tsx': 'javascript', '.mts': 'javascript', '.cts': 'javascript',
+  '.py': 'python',
+  '.go': 'go',
+};
+
+export function fixEcosystemOf(file: string | undefined): FixEcosystem | undefined {
+  if (!file) return undefined;
+  return FIX_ECOSYSTEM_BY_EXTENSION[extname(file).toLowerCase()];
+}
+
+/**
+ * Fix text that names an ecosystem's own APIs, by sink type. Where a type has
+ * no entry for the finding's ecosystem, `VULNERABILITY_HELP`'s neutral text is
+ * used, so a JavaScript finding is never told to use a Java API (#89).
+ */
+const ECOSYSTEM_FIX: Record<string, Partial<Record<FixEcosystem, string>>> = {
+  sql_injection: {
+    java: 'Use PreparedStatement with parameterized queries instead of string concatenation',
+    javascript: 'Use parameterized queries: placeholders (? or $1) in the SQL text and the values passed separately to the driver or query builder, never string concatenation or template literals',
+    python: 'Use parameterized queries: cursor.execute(sql, params) with placeholders (%s or ?) in the SQL text, never f-strings, % formatting or concatenation',
+    go: 'Use parameterized queries: db.Query(sql, args...) with placeholders ($1 or ?) in the SQL text, never fmt.Sprintf or concatenation',
+  },
+  command_injection: {
+    java: 'Avoid Runtime.exec() with user input. Use ProcessBuilder with argument arrays instead',
+    javascript: 'Do not build a shell command from user input. Use child_process.execFile() or spawn() with an argument array and no shell (do not set shell: true), instead of exec() or execSync()',
+    python: 'Do not build a shell command from user input. Use subprocess.run([...]) with an argument list and shell=False, instead of os.system(), os.popen() or shell=True',
+    go: 'Do not pass user input to a shell (sh -c). Use exec.Command with the program and each argument passed separately',
+  },
+  xxe: {
+    java: 'Disable external entity processing in XML parsers (setFeature("external-general-entities", false))',
+    javascript: 'Disable entity expansion and network access in the XML parser (libxmljs: noent: false, nonet: true), or use a parser that does not resolve external entities',
+    python: 'Parse untrusted XML with defusedxml, or disable entity resolution in the parser (lxml: resolve_entities=False, no_network=True)',
+  },
+  deserialization: {
+    java: 'Avoid deserializing untrusted data. Use safe formats like JSON instead of Java serialization',
+    javascript: 'Do not deserialize untrusted data with a library that revives functions or classes (such as node-serialize). Use JSON.parse() and validate the result against a schema',
+    python: 'Do not unpickle or yaml.load() untrusted data. Use json, or yaml.safe_load() for YAML, and validate the result',
+  },
+  weak_random: {
+    java: 'Use SecureRandom instead of Random for security-sensitive operations',
+    javascript: 'Use crypto.randomBytes(), crypto.randomInt() or crypto.getRandomValues() instead of Math.random() for security-sensitive values',
+    python: 'Use the secrets module (secrets.token_bytes(), secrets.token_urlsafe()) instead of random for security-sensitive values',
+    go: 'Use crypto/rand instead of math/rand for security-sensitive values',
+  },
+};
+
+/**
+ * The generic fix for a finding of `type` in `file`: the ecosystem's own text
+ * where there is one, otherwise the neutral text. A finding's own `fix`
+ * (forwarded from circle-ir) still takes precedence over this.
+ */
+export function fixAdvice(type: string, file?: string): string | undefined {
+  const eco = fixEcosystemOf(file);
+  return (eco ? ECOSYSTEM_FIX[type]?.[eco] : undefined) ?? VULNERABILITY_HELP[type]?.fix;
+}
+
 const SEVERITY_COLORS: Record<string, (text: string) => string> = {
   critical: colors.red,
   high: colors.red,
@@ -742,9 +808,9 @@ function formatCrossFilePaths(taintPaths: TaintPath[]): string {
     lines.push(`      Confidence: ${p.confidence.toFixed(2)}`);
     if (p.tags?.includes(TOOL_ARGUMENTS_TAG)) lines.push(`      Note: ${TOOL_ARGUMENTS_NOTE}`);
 
-    const help = VULNERABILITY_HELP[p.sink.type];
-    if (help?.fix) {
-      lines.push(colors.cyan(`      → Fix: ${help.fix}`));
+    const fix = fixAdvice(p.sink.type, p.sink.file);
+    if (fix) {
+      lines.push(colors.cyan(`      → Fix: ${fix}`));
     }
     lines.push('');
   }
@@ -825,7 +891,7 @@ export function formatResults(
 
       // Add help text for the vulnerability
       const help = VULNERABILITY_HELP[vuln.type];
-      const fixText = vuln.fix ?? help?.fix;
+      const fixText = vuln.fix ?? fixAdvice(vuln.type, result.file);
       if (help) {
         lines.push(`      ${help.description}`);
       }
