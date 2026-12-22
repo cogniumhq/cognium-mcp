@@ -4,6 +4,15 @@
   "title": "Cognium",
   "description": "Open-source checking engine for coding agents: deterministic static analysis and call graphs.",
   "websiteUrl": "https://cognium.dev",
+  "icons": [
+    {
+      "src": "https://raw.githubusercontent.com/cogniumhq/cognium-mcp/main/plugins/cognium-dev/assets/logo.svg",
+      "mimeType": "image/svg+xml",
+      "sizes": [
+        "any"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/cogniumhq/cognium-mcp",
     "source": "github",
@@ -17,7 +26,15 @@
       "version": "1.1.5",
       "transport": {
         "type": "stdio"
-      }
+      },
+      "environmentVariables": [
+        {
+          "name": "COGNIUM_MCP_ALLOWED_ROOTS",
+          "description": "Directories the tools may read, separated by ':' (';' on Windows). Needed when the client sends no MCP roots, as Claude Desktop does.",
+          "isRequired": false,
+          "format": "string"
+        }
+      ]
     }
   ]
 }

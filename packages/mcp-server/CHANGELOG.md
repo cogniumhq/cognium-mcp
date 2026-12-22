@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 One new tool, and new optional output fields on `list_entry_points`. No
 existing field is removed or changed.
 
+### Listing
+
+- **MCP Registry metadata** (`server.json`, not in the package): declares
+  `COGNIUM_MCP_ALLOWED_ROOTS`, so a client that installs from the registry
+  can ask for the directories to allow (Claude Desktop sends no MCP roots),
+  and the Cognium icon. A script test keeps `server.json` equal to
+  `package.json` (`name` = `mcpName`, package and version) and inside the
+  registry's limits.
+
 ### Consumer Impact
 
 - `list_entry_points` now builds the engine's call graph as well as the scan,
