@@ -1,0 +1,2 @@
+{"id":"TEST-E2E-MVN-0001","modified":"2026-01-01T00:00:00Z","summary":"Fictional advisory for the end-to-end fixtures","database_specific":{"severity":"MODERATE"},
+ "affected":[{"package":{"ecosystem":"Maven","name":"org.example.e2e:parsekit"},"ranges":[{"type":"ECOSYSTEM","events":[{"introduced":"0"},{"fixed":"1.3.0"}]}]}]}

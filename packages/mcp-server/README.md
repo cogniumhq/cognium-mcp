@@ -561,10 +561,12 @@ decides what is *listed*, and the terms carry the grant.
 ```bash
 npm run build       # tsc + chmod +x dist/bin.js
 npm run typecheck   # tsc --noEmit
-npm test            # vitest run (unit, three-state matrix, one answer, stdio smoke)
+npm test            # vitest run (unit, three-state matrix, one answer, stdio smoke, client e2e)
 ```
 
-Two suites drive the built binary, so build before testing. From the repository
+Several suites drive the built binary, so build before testing. The client
+end-to-end suite (`tests/e2e/`) connects `@modelcontextprotocol/client` to it
+over stdio and calls every tool on the projects in `tests/fixtures/e2e/`. From the repository
 root, `npm run check:pins` checks the `circle-ir` pin and
 `node scripts/verify-install.mjs <tarball>` installs a packed build into an
 empty directory and checks what it serves.

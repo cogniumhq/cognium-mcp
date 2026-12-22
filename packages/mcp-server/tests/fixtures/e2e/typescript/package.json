@@ -1,0 +1,9 @@
+{
+  "name": "e2e-ts-shop",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "dependencies": {
+    "e2e-fixture-widget": "^2.0.0"
+  }
+}

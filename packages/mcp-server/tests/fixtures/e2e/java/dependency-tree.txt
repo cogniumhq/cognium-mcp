@@ -1,0 +1,2 @@
+org.example.e2e:shop:jar:1.0
+\- org.example.e2e:parsekit:jar:1.2.0:compile
