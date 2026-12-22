@@ -59,6 +59,29 @@ changelog entry. `npm run check:plugin-pin` fails if the two configs disagree
 or name a version this tree has not released. Plugin users stay on the
 previous release until that pull request merges.
 
+## Anthropic's plugin directory
+
+The plugin is also listed in Anthropic's plugin directory, separately from
+the `cognium` marketplace in this repository. A directory listing does not
+follow `main`: after a plugin version merges, it reaches directory users
+only when it is submitted again.
+
+1. Check the plugin the way the directory does (Claude Code v2.1.305 or
+   later):
+
+   ```bash
+   claude plugin validate ./plugins/cognium-dev --profile directory --strict
+   ```
+
+   The directory also runs a safety scan and a policy review that this
+   command does not. A new host that the plugin, its hooks or its MCP
+   server reach goes under `network.hosts` in
+   `plugins/cognium-dev/.claude-plugin/plugin.json`.
+2. Submit from the developer portal at claude.ai/directory/manage. That
+   needs a paid claude.ai plan and, on Team or Enterprise, a role that can
+   submit, such as Owner. Pull requests to `anthropics/claude-plugins-official`
+   are not a submission route.
+
 # Releasing `cognium` (the one CLI, `packages/cli`)
 
 `cognium` is published from this repository by GitHub Actions with npm

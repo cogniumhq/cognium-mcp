@@ -5,6 +5,14 @@ All notable changes to the Cognium SAST plugin (`cognium-dev`) are documented in
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] - 2026-12-22
+
+Claude Code manifest 0.2.4. The Cursor manifest stays at 0.1.4.
+
+### Changed
+
+- **Ready for Anthropic's plugin directory.** The Claude Code manifest declares the one host the plugin reaches, `registry.npmjs.org`, from which `npx` fetches the pinned `@cognium/mcp-server`. The server itself makes no network calls. Keywords follow the listing set (`static-analysis`, `code-review`, `coding-agent`, `claude-code`, `sarif` added). `claude plugin validate ./plugins/cognium-dev --profile directory --strict` passes. The MCP server pin (`@cognium/mcp-server@1.1.3`), tools and behaviour are unchanged.
+
 ## [0.2.3] - 2026-12-22
 
 Claude Code manifest 0.2.3, Cursor manifest 0.1.4.
