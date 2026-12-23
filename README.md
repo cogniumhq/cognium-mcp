@@ -91,3 +91,8 @@ that repository. The `cognium` CLI was ported here from cognium-dev's
 ## License
 
 MIT. See [LICENSE](./LICENSE).
+
+## Getting help
+
+For questions and bug reports, open an issue in this repository's
+[GitHub issues](https://github.com/cogniumhq/cognium-mcp/issues).
