@@ -10,6 +10,16 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.3.0] - 2026-12-23
+
+Tested against `circle-ir` **4.29.0**, `@cognium/mcp-server` **1.2.0** and
+`@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
+moves from 4.28.0 to 4.29.0, a new minor: an optional `circle-ir-ai` module
+built on 4.28 (4.58.x and earlier) is refused at load; install 4.59.0 or later.
+A minor because `cognium mcp` serves the server's new `diff_stable_ids` tool.
+circle-ir 4.29.0 fixes several false positives and adds `path_kind` to findings
+(see the circle-ir changelog), so scan results can differ.
+
 ### Fixed
 
 - The `→ Fix:` advice in text output names the finding's own ecosystem's APIs

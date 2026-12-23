@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-23
+
+Tested against `circle-ir` **4.29.0** (pin moved from 4.28.0) and `circle-ir-ai`
+**4.59.0**. A minor: one new tool (`diff_stable_ids`) and new optional output
+fields on `list_entry_points`; no existing field is removed or changed. circle-ir
+4.29.0 is a new **minor**: an optional tool module built against circle-ir 4.28
+(`circle-ir-ai` 4.57.x and 4.58.x) is refused at load by this release; use
+`circle-ir-ai` 4.59.0 or later on 4.29. circle-ir 4.29.0 changes analysis results
+(fewer SSRF and C# false positives, `path_kind` on findings, real per-method
+cyclomatic complexity, BCL formatters on file or pipe streams as CWE-502); see the
+circle-ir changelog.
+
 ### Added
 
 - **`diff_stable_ids`**: two checked-out trees compared by stable declaration
