@@ -30,7 +30,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "prepublishOnly": "npm --prefix ../.. run release:check",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:conformance": "vitest run --config vitest.conformance.config.ts"
   },
   "keywords": [
     "mcp",
