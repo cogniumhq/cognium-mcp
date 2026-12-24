@@ -196,3 +196,72 @@ export function mtimesEqual(a: Map<string, number>, b: Map<string, number>): boo
   }
   return true;
 }
+
+/**
+ * Resource files the CLI forwards to circle-ir as `AnalyzerOptions.resources`
+ * (`*.properties`, read by passes that resolve a config-held value, #591; and
+ * `*.plist`, scanned for credentials, #1311). The server forwards the same
+ * set, so `scan` and `cognium scan` give one answer on the same tree
+ * (cognium-mcp#134). Directory roots only, as in the CLI.
+ */
+const RESOURCE_FILE = /\.(?:properties|plist)$/i;
+/** A resource file larger than this is ignored, as in the CLI. */
+const MAX_RESOURCE_BYTES = 1_000_000;
+
+function walkResources(root: string, visit: (path: string, st: import('fs').Stats) => void): void {
+  const absRoot = resolve(root);
+  let st: import('fs').Stats;
+  try {
+    st = statSync(absRoot);
+  } catch {
+    return;
+  }
+  if (!st.isDirectory()) return;
+  const stack: string[] = [absRoot];
+  while (stack.length > 0) {
+    const dir = stack.pop()!;
+    let entries: import('fs').Dirent[];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      if (entry.name.startsWith('.')) continue;
+      if (SKIP_DIRS.has(entry.name)) continue;
+      const p = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        stack.push(p);
+      } else if (entry.isFile() && RESOURCE_FILE.test(entry.name)) {
+        let stf: import('fs').Stats;
+        try {
+          stf = statSync(p);
+        } catch {
+          continue;
+        }
+        if (stf.size > MAX_RESOURCE_BYTES) continue;
+        visit(p, stf);
+      }
+    }
+  }
+}
+
+/** The root's resource files, path → text, for `AnalyzerOptions.resources`. */
+export function collectResources(root: string): Map<string, string> {
+  const out = new Map<string, string>();
+  walkResources(root, (p) => {
+    try {
+      out.set(p, readFileSync(p, 'utf8'));
+    } catch {
+      // unreadable — skip
+    }
+  });
+  return out;
+}
+
+/** The root's resource files, path → mtime, so an edit to one invalidates a cached analysis. */
+export function indexResourceMtimes(root: string): Map<string, number> {
+  const out = new Map<string, number>();
+  walkResources(root, (p, st) => out.set(p, st.mtimeMs));
+  return out;
+}
