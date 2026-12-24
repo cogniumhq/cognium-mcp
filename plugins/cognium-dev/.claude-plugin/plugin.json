@@ -1,7 +1,7 @@
 {
   "name": "cognium-dev",
   "displayName": "Cognium",
-  "version": "0.2.5",
+  "version": "0.2.6",
   "description": "The open-source checking engine behind Cognium Autonomous Loop, for your coding agent: deterministic static analysis, taint findings with defensive fixes, and who-calls-what call-graph answers, each with its resolution tier. No API keys.",
   "author": {
     "name": "Cognium Labs",
