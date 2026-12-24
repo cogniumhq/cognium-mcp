@@ -77,6 +77,8 @@ npm run lint
 npm run check:pins
 ```
 
+Run the tests with `npm test`, which runs the `mcp-server` and `cli` workspace suites.
+
 Node.js 20.19 or newer. See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 [RELEASING.md](./RELEASING.md).
 
