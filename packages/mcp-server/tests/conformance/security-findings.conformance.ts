@@ -253,11 +253,6 @@ function scorecard(label: string, subject: Subject, truth: Truth, pinnedTp: numb
   });
 }
 
-describe('OWASP scorecard rule: the same verdict per case through both doors', () => {
-  scorecard('OWASP slice', subjectOf('owasp'), CORPORA.owasp.truth, PINNED_OWASP_TP, PINNED_OWASP_FP);
-  scorecard('OWASP Python slice', subjectOf('owaspPython'), CORPORA.owaspPython.truth, PINNED_OWASP_PY_TP, PINNED_OWASP_PY_FP);
-});
-
 /**
  * Real cases of the slice flagged at the time of writing: 22 of 22 on the
  * workspace build. The hash cases 00003 and 00029 load their algorithm from
@@ -285,6 +280,11 @@ const PINNED_OWASP_FP = 0;
  */
 const PINNED_OWASP_PY_TP = 10;
 const PINNED_OWASP_PY_FP = 0;
+
+describe('OWASP scorecard rule: the same verdict per case through both doors', () => {
+  scorecard('OWASP slice', subjectOf('owasp'), CORPORA.owasp.truth, PINNED_OWASP_TP, PINNED_OWASP_FP);
+  scorecard('OWASP Python slice', subjectOf('owaspPython'), CORPORA.owaspPython.truth, PINNED_OWASP_PY_TP, PINNED_OWASP_PY_FP);
+});
 
 describe('Juliet method level: every bad() flagged, no good*() flagged, through both doors', () => {
   it('each case has a taint path whose sink is in bad(), and none in a good method', async () => {
