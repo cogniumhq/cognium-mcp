@@ -1,0 +1,12 @@
+# The build copies only the files the Dockerfile names; this keeps the
+# context small and keeps local state out of it.
+.git
+.github
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+bench
+plugins
+.env
+.env.*

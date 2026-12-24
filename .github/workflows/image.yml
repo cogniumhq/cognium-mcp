@@ -1,0 +1,73 @@
+name: Image
+
+# Builds the server's container image from this commit and smoke-tests it over
+# stdio. It pushes nothing: the image exists only on the runner, and the job
+# records its image id. Publishing an image is a separate, reviewed step.
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
+      - 'packages/mcp-server/**'
+      - scripts/check-dockerfile.mjs
+      - scripts/image-smoke.mjs
+      - .github/workflows/image.yml
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
+      - 'packages/mcp-server/**'
+      - scripts/check-dockerfile.mjs
+      - scripts/image-smoke.mjs
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: image build + smoke (no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Dockerfile pins
+        run: node scripts/check-dockerfile.mjs
+      - name: Build the server target
+        run: |
+          version="$(node -p "require('./packages/mcp-server/package.json').version")"
+          docker build --target server \
+            --build-arg VERSION="$version" \
+            --build-arg REVISION="$GITHUB_SHA" \
+            --iidfile image.iid \
+            -t cognium-mcp-server:ci .
+      - name: Smoke over stdio (read-only root, no network, no capabilities)
+        run: >-
+          node scripts/image-smoke.mjs --
+          docker run --rm -i --read-only --network none --cap-drop ALL
+          --security-opt no-new-privileges cognium-mcp-server:ci
+      - name: Record the image
+        run: |
+          {
+            echo "### cognium-mcp-server image (not pushed)"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- image id: \`$(cat image.iid)\`"
+            docker image inspect cognium-mcp-server:ci \
+              --format '- user: `{{.Config.User}}`, size: {{.Size}} bytes, version label: `{{index .Config.Labels "org.opencontainers.image.version"}}`'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
