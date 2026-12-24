@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.6] - 2026-12-24
+
+Claude Code manifest 0.2.6, Cursor manifest 0.1.6.
+
+### Changed
+
+- **The MCP server pin moved from `@cognium/mcp-server@1.2.0` to `@cognium/mcp-server@1.2.1`** in both MCP configs and `smithery.yaml`. 1.2.1 is tested against `circle-ir` 4.30.2 and changes no tool, input or output schema; its analysis changes (`env_input` findings capped by sink, Java proximity-only pairings dropped, JS/TS and C# fixes) can change scan results. A tool module built on circle-ir 4.29 (`circle-ir-ai` 4.59.x) is refused at load; use `circle-ir-ai` 4.60.0 or later.
+
 ## [0.2.5] - 2026-12-23
 
 Claude Code manifest 0.2.5, Cursor manifest 0.1.5.
