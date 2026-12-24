@@ -114,8 +114,8 @@ jobs:
   # (OWASP BenchmarkJava and Juliet Java slices at pinned commits, the
   # TypeScript fixture): the same findings through both doors on the same
   # engine. Fetches its corpora with git, so it stays out of `npm test`.
-  conformance:
-    name: conformance — security findings vs the CLI
+  security-conformance:
+    name: security conformance — findings vs the CLI
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

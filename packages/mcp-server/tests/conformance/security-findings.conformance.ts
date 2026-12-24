@@ -185,11 +185,12 @@ for (const subject of SUBJECTS) {
     });
 
     it('find_similar: what it returns shares the rule', async () => {
+      // Taint flows carry no finding id, so the anchor is a scan finding; every subject has one.
       const anchor = scan.findings[0] as Answer | undefined;
-      if (!anchor) return; // nothing but taint flows, which carry no finding id
-      const a = await call(session, 'find_similar', { project_root: root, finding_id: anchor.id, match_by: 'rule' });
+      expect(anchor, 'the subject must produce a scan finding to anchor find_similar').toBeDefined();
+      const a = await call(session, 'find_similar', { project_root: root, finding_id: anchor!.id, match_by: 'rule' });
       expect(a.totalMatches).toBeGreaterThanOrEqual(a.similar.length);
-      for (const m of a.similar) expect(m.rule_id).toBe(anchor.rule_id);
+      for (const m of a.similar) expect(m.rule_id).toBe(anchor!.rule_id);
     });
 
     it('attack_surface_summary agrees with list_entry_points', async () => {
