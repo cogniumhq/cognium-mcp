@@ -10,6 +10,16 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.3.1] - 2026-12-24
+
+Tested against `circle-ir` **4.30.2**, `@cognium/mcp-server` **1.2.1** and
+`@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
+moves from 4.29.0 to 4.30.2, a new minor: an optional `circle-ir-ai` module
+built on 4.29 (4.59.x and earlier) is refused at load; install 4.60.0 or later.
+No command, flag or output-format changes. circle-ir 4.30 caps `env_input`
+findings by sink, drops Java proximity-only pairings and fixes several Java,
+JS/TS and C# results (see the circle-ir changelog), so scan results can differ.
+
 ## [5.3.0] - 2026-12-23
 
 Tested against `circle-ir` **4.29.0**, `@cognium/mcp-server` **1.2.0** and

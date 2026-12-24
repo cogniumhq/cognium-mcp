@@ -6,6 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-24
+
+Tested against `circle-ir` **4.30.2** (pin moved from 4.29.0) and `circle-ir-ai`
+**4.60.0**. No tool, input or output schema changes. This is a new circle-ir
+**minor**: an optional tool module built against circle-ir 4.29 (`circle-ir-ai`
+4.59.x) is refused at load by this release; use `circle-ir-ai` 4.60.0 or later on
+4.30. circle-ir 4.30 changes analysis results, so scan results can differ:
+`env_input` taint findings (environment variables, system properties) are capped
+by sink (at most high into command or code injection, medium elsewhere); Java
+drops proximity-only pairings, binds fewer calls on imported classes by name, and
+declares records; JS/TS fixes several false positives (Redis/Memcached reads as
+`db_input`, environment option objects, one-line `try/catch`, a `..`-only guard
+before `path.join`); cross-file flow steps name their file; the C# `/bin/sh -c`
+`ProcessStartInfo` true positive is critical and exploitable again. See the
+circle-ir changelog.
+
 ## [1.2.0] - 2026-12-23
 
 Tested against `circle-ir` **4.29.0** (pin moved from 4.28.0) and `circle-ir-ai`
