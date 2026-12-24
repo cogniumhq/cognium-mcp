@@ -126,7 +126,7 @@ test('main runs a batch in one session and writes the result', async () => {
   assert.equal(readFileSync(join(src, 'src', 'a.js'), 'utf8'), 'eval(process.argv[2]);\n');
 });
 
-test('main reads the inputs index and AXON_OUT, and refuses a scratch in use', async () => {
+test('main reads MCP_CALL_INPUTS and MCP_CALL_OUT, and refuses a scratch in use', async () => {
   const d = scratch();
   const server = stubServer(d);
   const inputs = join(d, 'inputs');
@@ -136,7 +136,7 @@ test('main reads the inputs index and AXON_OUT, and refuses a scratch in use', a
   writeFileSync(join(inputs, 'index.json'), JSON.stringify([{ index: 0, path: '0' }, { index: 1, path: '1' }]));
   const tmp = join(d, 'tmp');
   mkdirSync(tmp);
-  const env = { PATH: process.env.PATH, TMPDIR: tmp, AXON_INPUTS: join(inputs, 'index.json'), AXON_OUT: join(d, 'out') };
+  const env = { PATH: process.env.PATH, TMPDIR: tmp, MCP_CALL_INPUTS: join(inputs, 'index.json'), MCP_CALL_OUT: join(d, 'out') };
   assert.equal(await main(['--server', server], env), 0);
   assert.equal(JSON.parse(readFileSync(join(d, 'out', 'output.json'), 'utf8')).results.length, 1);
   assert.equal(await main(['--server', server], env), 1);

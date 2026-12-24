@@ -14,8 +14,12 @@
  *   --inputs-index <file>   instead of the two above: a JSON list of
  *                           `{index, path, ...}`; index 0 is the request, 1 the
  *                           source tree, 2… extra inputs a call names as `@input/<i>`.
- *                           Default: $AXON_INPUTS when set.
- *   --out <dir>             where `output.json` is written. Default: $MCP_CALL_OUT, then $AXON_OUT.
+ *                           Default: $MCP_CALL_INPUTS when set.
+ *   --out <dir>             where `output.json` is written. Default: $MCP_CALL_OUT.
+ *
+ * The image's `call` target sets MCP_CALL_INPUTS=/inputs/index.json and
+ * MCP_CALL_OUT=/out, the layout of a host that fetches each input to
+ * /inputs/<i> with an index beside them and collects /out/output.json.
  *   --server <file>         the server's bin. Default: the built server next to this image.
  *
  * Request (`mcp-call/1`, at most 64 KiB, 1–20 calls):
@@ -147,7 +151,7 @@ export function prepareTree(input, scratch, name) {
 /** Resolves the inputs: from flags, or from an index of numbered inputs. */
 export function resolveInputs({ request, source, inputsIndex }) {
   if (request) return { request, source: source ?? null, extras: new Map() };
-  if (!inputsIndex) throw new RunnerError('request_missing', 'give --request, or --inputs-index (or set AXON_INPUTS)');
+  if (!inputsIndex) throw new RunnerError('request_missing', 'give --request, or --inputs-index (or set MCP_CALL_INPUTS)');
   let list;
   try {
     list = JSON.parse(readFileSync(inputsIndex, 'utf8'));
@@ -252,9 +256,9 @@ export async function main(argv, env = process.env) {
   const output = { schema: RESULT_SCHEMA, server: null, protocol: null, results: [], error: null };
   try {
     const flags = parseFlags(argv);
-    outDir = flags.out ?? env.MCP_CALL_OUT ?? env.AXON_OUT;
+    outDir = flags.out ?? env.MCP_CALL_OUT;
     if (!outDir) throw new RunnerError('usage', 'give --out, or set MCP_CALL_OUT');
-    const inputs = resolveInputs({ request: flags.request, source: flags.source, inputsIndex: flags['inputs-index'] ?? env.AXON_INPUTS });
+    const inputs = resolveInputs({ request: flags.request, source: flags.source, inputsIndex: flags['inputs-index'] ?? env.MCP_CALL_INPUTS });
     if (!existsSync(inputs.request)) throw new RunnerError('request_missing', `no request at ${inputs.request}`);
     const calls = parseRequest(readFileSync(inputs.request));
     // A fixed scratch path, so the paths in a result are the same on every

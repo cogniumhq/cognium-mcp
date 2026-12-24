@@ -66,6 +66,10 @@ FROM runtime AS call
 LABEL org.opencontainers.image.title="cognium-mcp-call" \
       org.opencontainers.image.description="@cognium/mcp-server tool calls from a request file and a source archive to one result file"
 COPY image/mcp-call.mjs /app/image/mcp-call.mjs
+# Where a host that runs a container per call puts the inputs (each at
+# /inputs/<i>, with an index) and collects the result; flags override both.
+ENV MCP_CALL_INPUTS=/inputs/index.json \
+    MCP_CALL_OUT=/out
 USER node
 ENTRYPOINT ["node", "/app/image/mcp-call.mjs"]
 
