@@ -20,6 +20,9 @@
  * finding in its file carries the category's CWE) must give the same verdict
  * per case through both doors, and the real cases flagged are pinned.
  *
+ * On the Juliet slice, at method level: every case has a taint path whose
+ * sink is in its bad() method and none in a good*() method, through both doors.
+ *
  * Which server and CLI: the built workspace by default. `CONFORMANCE_SERVER`
  * and `CONFORMANCE_CLI` take a command line instead, e.g.
  * `npx -y @cognium/mcp-server@1.2.0` and `npx -y cognium@5.3.0` (the pair
@@ -29,7 +32,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -254,6 +257,34 @@ const PINNED_OWASP_TP = 22;
  * new false positive to explain.
  */
 const PINNED_OWASP_FP = 0;
+
+describe('Juliet method level: every bad() flagged, no good*() flagged, through both doors', () => {
+  it('each case has a taint path whose sink is in bad(), and none in a good method', async () => {
+    const root = roots.get(SUBJECTS[1].name)!;
+    // The method a line falls in: the last `public|private void name(` at or above it.
+    const methodAt = (file: string, line: number): string => {
+      let name = '(class)';
+      readFileSync(file, 'utf8').split('\n').forEach((text, i) => {
+        const m = /^\s*(?:public|private)\s+void\s+(\w+)\s*\(/.exec(text);
+        if (m && i + 1 <= line) name = m[1];
+      });
+      return name;
+    };
+    const verdicts = (sinks: Array<{ file: string; line: number }>) => {
+      const out = new Set<string>();
+      for (const s of sinks) out.add(`${basename(s.file)} ${methodAt(s.file, s.line).startsWith('good') ? 'good' : methodAt(s.file, s.line)}`);
+      return sorted(out);
+    };
+    const cli = cliScan(root) as CliReport & { cross_file_taint_paths?: Answer[] };
+    const viaCli = verdicts((cli.cross_file_taint_paths ?? []).map((p) => ({ file: p.sink.file, line: p.sink.line })));
+    const a = await call(session, 'taint_paths', { project_root: root, max_paths: 500 });
+    const viaMcp = verdicts(a.paths.map((p: Answer) => ({ file: p.sink.file, line: p.sink.line })));
+    expect(viaMcp).toEqual(viaCli);
+    const cases = CORPORA.juliet.files.map((f) => basename(f));
+    // One verdict per case, and it is bad(): no case missed, no good method flagged.
+    expect(viaMcp).toEqual(sorted(cases.map((c) => `${c} bad`)));
+  });
+});
 
 describe('check_sanitizer: the catalog answers known cases', () => {
   it('ESAPI encodeForHTML is an XSS sanitizer; String.trim is not a SQL one', async () => {
