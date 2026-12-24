@@ -99,6 +99,8 @@ export type CorpusName = keyof typeof CORPORA;
 
 /** The repository's own small TypeScript project (five files, one SQL injection). */
 export const TYPESCRIPT_SUBJECT = realpathSync(resolve(here, '..', 'fixtures', 'e2e', 'typescript'));
+/** A synthetic Go service: two handlers that reach a sink, one that does not. */
+export const GO_SUBJECT = realpathSync(resolve(here, '..', 'fixtures', 'conformance', 'go-http'));
 
 const git = (cwd: string, args: string[]) =>
   execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000 });

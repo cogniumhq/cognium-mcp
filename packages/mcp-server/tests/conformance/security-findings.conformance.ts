@@ -40,7 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { CORPORA, TYPESCRIPT_SUBJECT, materialize, type CorpusName } from './corpora.js';
+import { CORPORA, GO_SUBJECT, TYPESCRIPT_SUBJECT, materialize, type CorpusName } from './corpora.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, '..', '..');
@@ -124,6 +124,7 @@ const SUBJECTS: Subject[] = [
   { name: 'OWASP BenchmarkJava 1.2 slice (33 cases, 11 categories)', corpus: 'owasp', root: () => materialize('owasp') },
   { name: 'Juliet Java 1.3 slice (6 cases)', corpus: 'juliet', root: () => materialize('juliet') },
   { name: 'TypeScript project (repo fixture)', root: () => TYPESCRIPT_SUBJECT },
+  { name: 'Go service (synthetic handlers)', root: () => GO_SUBJECT },
   { name: 'OWASP BenchmarkPython 0.1 slice (42 cases, 14 categories)', corpus: 'owaspPython', root: () => materialize('owaspPython') },
 ];
 
@@ -311,6 +312,40 @@ describe('Juliet method level: every bad() flagged, no good*() flagged, through 
     const cases = CORPORA.juliet.files.map((f) => basename(f));
     // One verdict per case, and it is bad(): no case missed, no good method flagged.
     expect(viaMcp).toEqual(sorted(cases.map((c) => `${c} bad`)));
+  });
+});
+
+describe('Go handlers: both injections flagged, the parameterised query not, through both doors', () => {
+  it('flags the command and SQL sinks, and no taint sink in safeHandler', async () => {
+    const root = GO_SUBJECT;
+    const lines = readFileSync(resolve(root, 'main.go'), 'utf8').split('\n');
+    const lineOf = (needle: string) => {
+      const i = lines.findIndex((l) => l.includes(needle));
+      expect(i, `main.go has ${needle}`).toBeGreaterThanOrEqual(0);
+      return i + 1;
+    };
+    const cmdLine = lineOf('exec.Command(');
+    const sqlLine = lineOf('db.Query("SELECT name FROM users WHERE id = " + id)');
+    const safeLine = lineOf('db.Query("SELECT name FROM users WHERE id = ?", id)');
+
+    const cli = cliScan(root);
+    const viaCli = new Set<string>(
+      cli.results
+        .filter((r) => basename(r.file) === 'main.go')
+        .flatMap((r) => r.vulnerabilities.filter((v) => v.source).map((v) => `${v.line} ${v.type}`)),
+    );
+    const scan = await call(session, 'scan', { path: root });
+    const viaMcp = new Set<string>(
+      scan.taintFlows
+        .filter((t: Answer) => basename(t.file) === 'main.go')
+        .map((t: Answer) => `${t.sink_line} ${t.sink_type}`),
+    );
+    for (const [door, set] of [['CLI', viaCli], ['MCP', viaMcp]] as const) {
+      expect(set, door).toContain(`${cmdLine} command_injection`);
+      expect(set, door).toContain(`${sqlLine} sql_injection`);
+      expect([...set].filter((k) => k.startsWith(`${safeLine} `)), `${door}: safeHandler`).toEqual([]);
+    }
+    expect(sorted(viaMcp)).toEqual(sorted(viaCli));
   });
 });
 
