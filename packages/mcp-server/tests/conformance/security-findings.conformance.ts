@@ -9,7 +9,7 @@
  *
  *   scan                  the finding set (file, line, rule) equals the CLI's;
  *   taint_paths           the CLI's cross-file taint paths, at the same sinks;
- *   list_reachable_sinks  every CLI sink is listed;
+ *   list_reachable_sinks  every taint sink is listed: the CLI's taint findings and the server's flows;
  *   explain_finding       every scan finding explains to itself;
  *   find_similar          what it returns shares the finding's rule;
  *   list_entry_points /   the summary's count is the list's count;
@@ -20,6 +20,9 @@
  * finding in its file carries the category's CWE) must give the same verdict
  * per case through both doors, and the real cases flagged are pinned.
  *
+ * On the Juliet slice, at method level: every case has a taint path whose
+ * sink is in its bad() method and none in a good*() method, through both doors.
+ *
  * Which server and CLI: the built workspace by default. `CONFORMANCE_SERVER`
  * and `CONFORMANCE_CLI` take a command line instead, e.g.
  * `npx -y @cognium/mcp-server@1.2.0` and `npx -y cognium@5.3.0` (the pair
@@ -29,7 +32,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -54,7 +57,7 @@ function command(envVar: string, bin: string): { command: string; args: string[]
   return { command: process.execPath, args: [bin] };
 }
 
-interface CliVuln { type: string; line: number; cwe?: string; rule_id?: string }
+interface CliVuln { type: string; line: number; cwe?: string; rule_id?: string; source?: { file?: string; line: number } }
 interface CliReport {
   version: string;
   results: Array<{ file: string; vulnerabilities: CliVuln[] }>;
@@ -166,9 +169,12 @@ for (const subject of SUBJECTS) {
       expect(sorted(viaMcp)).toEqual(sorted(viaCli));
     });
 
-    it('list_reachable_sinks: every taint flow sink is listed', async () => {
+    it('list_reachable_sinks: every taint sink is listed, the CLI\'s and the server\'s', async () => {
       const a = await call(session, 'list_reachable_sinks', { project_root: root });
       const listed = new Set<string>(a.sinks.map((s: Answer) => key(s.file, s.sink_line, s.sink_type)));
+      // A CLI finding with a source is a taint finding; its sink is (file, line, type).
+      const cliTaint = cli.results.flatMap((r) => r.vulnerabilities.filter((v) => v.source).map((v) => key(r.file, v.line, v.type)));
+      for (const k of cliTaint) expect(listed).toContain(k);
       for (const t of scan.taintFlows) expect(listed).toContain(key(t.file, t.sink_line, t.sink_type));
     });
 
@@ -178,7 +184,7 @@ for (const subject of SUBJECTS) {
         .map((f: Answer) => f.id ?? f.finding_id)
         .filter((id: unknown): id is string => typeof id === 'string');
       expect(ids.length).toBeGreaterThan(0);
-      for (const id of ids.slice(0, 25)) {
+      for (const id of ids) {
         const a = await call(session, 'explain_finding', { project_root: root, finding_id: id });
         expect(a.finding.id).toBe(id);
       }
@@ -233,16 +239,52 @@ describe('OWASP scorecard rule: the same verdict per case through both doors', (
         (fp.length ? `; flagged safe ${fp.join(', ')}` : ''),
     );
     expect(tp.length).toBeGreaterThanOrEqual(PINNED_OWASP_TP);
+    expect(fp.length).toBeLessThanOrEqual(PINNED_OWASP_FP);
   });
 });
 
 /**
- * Real cases of the slice flagged at the time of writing: 20 of 22 on cognium
- * 5.3.0 and 5.3.1. The two misses are the hash cases 00003 and 00029, which
- * load their algorithm from benchmark.properties (cognium-mcp#134). A drop is a
- * regression to explain.
+ * Real cases of the slice flagged at the time of writing: 22 of 22 on the
+ * workspace build. The hash cases 00003 and 00029 load their algorithm from
+ * benchmark.properties, which the server forwards to the engine since #137
+ * (cognium-mcp#134); a server released before that flags 20 and disagrees
+ * with the CLI on those two. A drop is a regression to explain.
  */
-const PINNED_OWASP_TP = 20;
+const PINNED_OWASP_TP = 22;
+
+/**
+ * Safe cases of the slice flagged at the time of writing: 0 of 11. A rise is a
+ * new false positive to explain.
+ */
+const PINNED_OWASP_FP = 0;
+
+describe('Juliet method level: every bad() flagged, no good*() flagged, through both doors', () => {
+  it('each case has a taint path whose sink is in bad(), and none in a good method', async () => {
+    const root = roots.get(SUBJECTS[1].name)!;
+    // The method a line falls in: the last `public|private void name(` at or above it.
+    const methodAt = (file: string, line: number): string => {
+      let name = '(class)';
+      readFileSync(file, 'utf8').split('\n').forEach((text, i) => {
+        const m = /^\s*(?:public|private)\s+void\s+(\w+)\s*\(/.exec(text);
+        if (m && i + 1 <= line) name = m[1];
+      });
+      return name;
+    };
+    const verdicts = (sinks: Array<{ file: string; line: number }>) => {
+      const out = new Set<string>();
+      for (const s of sinks) out.add(`${basename(s.file)} ${methodAt(s.file, s.line).startsWith('good') ? 'good' : methodAt(s.file, s.line)}`);
+      return sorted(out);
+    };
+    const cli = cliScan(root) as CliReport & { cross_file_taint_paths?: Answer[] };
+    const viaCli = verdicts((cli.cross_file_taint_paths ?? []).map((p) => ({ file: p.sink.file, line: p.sink.line })));
+    const a = await call(session, 'taint_paths', { project_root: root, max_paths: 500 });
+    const viaMcp = verdicts(a.paths.map((p: Answer) => ({ file: p.sink.file, line: p.sink.line })));
+    expect(viaMcp).toEqual(viaCli);
+    const cases = CORPORA.juliet.files.map((f) => basename(f));
+    // One verdict per case, and it is bad(): no case missed, no good method flagged.
+    expect(viaMcp).toEqual(sorted(cases.map((c) => `${c} bad`)));
+  });
+});
 
 describe('check_sanitizer: the catalog answers known cases', () => {
   it('ESAPI encodeForHTML is an XSS sanitizer; String.trim is not a SQL one', async () => {
