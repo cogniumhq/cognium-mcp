@@ -40,7 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { CORPORA, TYPESCRIPT_SUBJECT, materialize } from './corpora.js';
+import { CORPORA, TYPESCRIPT_SUBJECT, materialize, type CorpusName } from './corpora.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, '..', '..');
@@ -118,14 +118,21 @@ async function call(s: Session, name: string, args: Record<string, unknown>): Pr
 const key = (file: string, line: number, rule: string) => `${file}|${line}|${rule}`;
 const sorted = (s: Iterable<string>) => [...s].sort();
 
-interface Subject { name: string; root: () => string; language?: string }
+interface Subject { name: string; root: () => string; language?: string; corpus?: CorpusName }
 
 const SUBJECTS: Subject[] = [
-  { name: 'OWASP BenchmarkJava 1.2 slice (33 cases, 11 categories)', root: () => materialize('owasp') },
-  { name: 'Juliet Java 1.3 slice (6 cases)', root: () => materialize('juliet') },
+  { name: 'OWASP BenchmarkJava 1.2 slice (33 cases, 11 categories)', corpus: 'owasp', root: () => materialize('owasp') },
+  { name: 'Juliet Java 1.3 slice (6 cases)', corpus: 'juliet', root: () => materialize('juliet') },
   { name: 'TypeScript project (repo fixture)', root: () => TYPESCRIPT_SUBJECT },
-  { name: 'OWASP BenchmarkPython 0.1 slice (42 cases, 14 categories)', root: () => materialize('owaspPython') },
+  { name: 'OWASP BenchmarkPython 0.1 slice (42 cases, 14 categories)', corpus: 'owaspPython', root: () => materialize('owaspPython') },
 ];
+
+/** The subject built from a corpus, by name, so a subject added anywhere in the list cannot shift it. */
+function subjectOf(corpus: CorpusName): Subject {
+  const s = SUBJECTS.find((x) => x.corpus === corpus);
+  if (!s) throw new Error(`no subject for corpus ${corpus}`);
+  return s;
+}
 
 let session: Session;
 const roots = new Map<string, string>();
@@ -247,8 +254,8 @@ function scorecard(label: string, subject: Subject, truth: Truth, pinnedTp: numb
 }
 
 describe('OWASP scorecard rule: the same verdict per case through both doors', () => {
-  scorecard('OWASP slice', SUBJECTS[0], CORPORA.owasp.truth, PINNED_OWASP_TP, PINNED_OWASP_FP);
-  scorecard('OWASP Python slice', SUBJECTS[3], CORPORA.owaspPython.truth, PINNED_OWASP_PY_TP, PINNED_OWASP_PY_FP);
+  scorecard('OWASP slice', subjectOf('owasp'), CORPORA.owasp.truth, PINNED_OWASP_TP, PINNED_OWASP_FP);
+  scorecard('OWASP Python slice', subjectOf('owaspPython'), CORPORA.owaspPython.truth, PINNED_OWASP_PY_TP, PINNED_OWASP_PY_FP);
 });
 
 /**
@@ -281,7 +288,7 @@ const PINNED_OWASP_PY_FP = 0;
 
 describe('Juliet method level: every bad() flagged, no good*() flagged, through both doors', () => {
   it('each case has a taint path whose sink is in bad(), and none in a good method', async () => {
-    const root = roots.get(SUBJECTS[1].name)!;
+    const root = roots.get(subjectOf('juliet').name)!;
     // The method a line falls in: the last `public|private void name(` at or above it.
     const methodAt = (file: string, line: number): string => {
       let name = '(class)';
