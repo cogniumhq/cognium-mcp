@@ -117,7 +117,7 @@ const sorted = (s: Iterable<string>) => [...s].sort();
 interface Subject { name: string; root: () => string; language?: string }
 
 const SUBJECTS: Subject[] = [
-  { name: 'OWASP BenchmarkJava 1.2 slice (18 cases)', root: () => materialize('owasp') },
+  { name: 'OWASP BenchmarkJava 1.2 slice (33 cases, 11 categories)', root: () => materialize('owasp') },
   { name: 'Juliet Java 1.3 slice (6 cases)', root: () => materialize('juliet') },
   { name: 'TypeScript project (repo fixture)', root: () => TYPESCRIPT_SUBJECT },
 ];
@@ -226,13 +226,23 @@ describe('OWASP scorecard rule: the same verdict per case through both doors', (
     const tp = real.filter((f) => viaMcp.has(f));
     const fp = safe.filter((f) => viaMcp.has(f));
     // The benchmark line for the PR and the session note.
-    console.log(`[conformance] OWASP slice on ${cli.version}: TP ${tp.length}/${real.length}, FP ${fp.length}/${safe.length}`);
+    const missed = real.filter((f) => !viaMcp.has(f));
+    console.log(
+      `[conformance] OWASP slice on ${cli.version}: TP ${tp.length}/${real.length}, FP ${fp.length}/${safe.length}` +
+        (missed.length ? `; missed ${missed.join(', ')}` : '') +
+        (fp.length ? `; flagged safe ${fp.join(', ')}` : ''),
+    );
     expect(tp.length).toBeGreaterThanOrEqual(PINNED_OWASP_TP);
   });
 });
 
-/** Real cases of the slice flagged at the time of writing; a drop is a regression to explain. */
-const PINNED_OWASP_TP = 12;
+/**
+ * Real cases of the slice flagged at the time of writing: 20 of 22 on cognium
+ * 5.3.0 and 5.3.1. The two misses are the hash cases 00003 and 00029, which
+ * load their algorithm from benchmark.properties (cognium-mcp#134). A drop is a
+ * regression to explain.
+ */
+const PINNED_OWASP_TP = 20;
 
 describe('check_sanitizer: the catalog answers known cases', () => {
   it('ESAPI encodeForHTML is an XSS sanitizer; String.trim is not a SQL one', async () => {

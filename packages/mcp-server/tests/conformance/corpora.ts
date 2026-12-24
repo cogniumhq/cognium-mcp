@@ -25,7 +25,7 @@ export interface Corpus {
 
 const owaspCase = (n: string) => `src/main/java/org/owasp/benchmark/testcode/BenchmarkTest${n}.java`;
 
-/** expectedresults-1.2.csv at the pinned commit: two real and one safe case per category. */
+/** expectedresults-1.2.csv at the pinned commit: the first two real and the first safe case of each of the eleven categories. */
 const OWASP_TRUTH: Record<string, [cwe: string, vulnerable: boolean]> = {
   '00008': ['CWE-89', true], '00018': ['CWE-89', true], '00052': ['CWE-89', false],
   '00006': ['CWE-78', true], '00007': ['CWE-78', true], '00051': ['CWE-78', false],
@@ -33,12 +33,21 @@ const OWASP_TRUTH: Record<string, [cwe: string, vulnerable: boolean]> = {
   '00001': ['CWE-22', true], '00002': ['CWE-22', true], '00063': ['CWE-22', false],
   '00012': ['CWE-90', true], '00021': ['CWE-90', true], '00138': ['CWE-90', false],
   '00207': ['CWE-643', true], '00442': ['CWE-643', true], '00116': ['CWE-643', false],
+  '00005': ['CWE-327', true], '00019': ['CWE-327', true], '00054': ['CWE-327', false],
+  '00003': ['CWE-328', true], '00029': ['CWE-328', true], '00009': ['CWE-328', false],
+  '00023': ['CWE-330', true], '00066': ['CWE-330', true], '00010': ['CWE-330', false],
+  '00087': ['CWE-614', true], '00169': ['CWE-614', true], '00016': ['CWE-614', false],
+  '00004': ['CWE-501', true], '00031': ['CWE-501', true], '00097': ['CWE-501', false],
 };
 
 export const CORPORA = {
   owasp: {
     url: 'https://github.com/OWASP-Benchmark/BenchmarkJava.git',
     commit: '86d670ff5ef683a73ba81926c7ba69412e77d364',
+    // Not yet `src/main/resources/benchmark.properties`, from which the hash cases
+    // load their algorithm: the CLI forwards it to the engine and the server
+    // does not, so the doors differ on 00003 and 00029 (cognium-mcp#134). It
+    // joins the subject in the PR that fixes that.
     files: Object.keys(OWASP_TRUTH).map(owaspCase),
     truth: Object.fromEntries(
       Object.entries(OWASP_TRUTH).map(([n, [cwe, vulnerable]]) => [`BenchmarkTest${n}.java`, { cwe, vulnerable }]),
