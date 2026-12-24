@@ -8,7 +8,7 @@
  * fetch path. The TypeScript subject is the e2e fixture already in the repo.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,9 +71,15 @@ export function materialize(name: CorpusName): string {
   const c: Corpus = CORPORA[name];
   const cache = process.env.CONFORMANCE_CACHE ?? join(tmpdir(), 'cognium-conformance');
   const dir = join(cache, `${name}-${c.commit.slice(0, 12)}`);
-  // The marker lives in .git, so a scan of the root never sees it.
+  // The marker lives in .git, so a scan of the root never sees it. It records
+  // the commit and the exact file list: a cache fetched for another list (a
+  // file added or dropped at the same commit) is fetched again, so the suite
+  // never runs on a subject with a file missing or a file too many.
   const done = join(dir, '.git', 'conformance-ready');
-  if (!existsSync(done)) {
+  const want = `${JSON.stringify({ commit: c.commit, files: [...c.files].sort() })}\n`;
+  const fresh =
+    existsSync(done) && readFileSync(done, 'utf8') === want && c.files.every((f) => existsSync(join(dir, f)));
+  if (!fresh) {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     git(dir, ['init', '-q']);
@@ -84,7 +90,7 @@ export function materialize(name: CorpusName): string {
     for (const f of c.files) {
       if (!existsSync(join(dir, f))) throw new Error(`${name}: ${f} is missing at ${c.commit}`);
     }
-    writeFileSync(done, `${c.commit}\n`);
+    writeFileSync(done, want);
   }
   return realpathSync(dir);
 }
