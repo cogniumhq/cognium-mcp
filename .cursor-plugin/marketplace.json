@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "Official Cursor plugin for cognium, the open-source checking engine behind Cognium Autonomous Loop.",
-    "version": "0.1.4",
+    "version": "0.1.5",
     "pluginRoot": "plugins"
   },
   "plugins": [

@@ -7,10 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Documentation only; neither manifest version changes.
+## [0.2.5] - 2026-12-23
+
+Claude Code manifest 0.2.5, Cursor manifest 0.1.5.
 
 ### Changed
 
+- **The MCP server pin moved from `@cognium/mcp-server@1.1.3` to `@cognium/mcp-server@1.2.0`** in both MCP configs. 1.2.0 is tested against `circle-ir` 4.29.0, whose analysis changes (fewer SSRF and C# false positives, `path_kind` on findings, real per-method cyclomatic complexity) can change scan results. It adds one tool, `diff_stable_ids`, so the pinned server now serves the eighteen tools the README lists, and `list_entry_points` gains optional output fields (the entry-point index); no existing input or output field changes. It also refuses `COGNIUM_MCP_MODULES` entries that are not bare npm package specifiers (#96).
 - **The README catches up with 0.2.4.** It gives both manifest versions, lists all eighteen tools the pinned server serves (it listed eleven), points to [RELEASING.md](../../RELEASING.md#anthropics-plugin-directory) for Anthropic's plugin directory instead of the old community-directory forms, and validates with `--profile directory --strict`.
 - **What a local stdio server limits.** It limits where the plugin can be listed, not which clients can use it: a directory that only accepts a hosted HTTPS endpoint (OpenAI's) can take the skills but not the tools, while Anthropic's directory and every local client start the same `npx` command.
 
