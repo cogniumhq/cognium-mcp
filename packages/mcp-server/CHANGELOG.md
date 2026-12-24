@@ -6,6 +6,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `scan` and the tools that share its analysis now forward the tree's
+  `*.properties` and `*.plist` files to the engine as `resources`, the way
+  `cognium scan` does (cognium-mcp#134). A pass that resolves a config-held
+  value sees it: OWASP BenchmarkJava's `hash` cases, which read the algorithm
+  from `benchmark.properties`, report `weak-hash` (CWE-328) through MCP as they
+  do through the CLI. Credentials in those files are reported too, as in the
+  CLI. An edit to one of them invalidates the cached analysis. Directory roots
+  only; a file over 1 MB is ignored. Scan results can differ on trees that
+  hold such files.
+
 ## [1.2.1] - 2026-12-24
 
 Tested against `circle-ir` **4.30.2** (pin moved from 4.29.0) and `circle-ir-ai`
