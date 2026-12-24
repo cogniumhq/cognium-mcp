@@ -6,14 +6,20 @@
  * tool's JSON text byte for byte, and `callers` / `callees` give
  * the `find_callers` / `find_callees` answer (all but the engine's `timing`).
  *
+ * Known subjects: `deps` is compared on a tree whose snapshot matches (the
+ * server's Maven fixture: Log4Shell and its two follow-ups, snakeyaml), alone
+ * and against a baseline, with the advisory ids pinned; and for each taint
+ * finding the CLI reports, `describe_sink` gives the CLI's CWE and title and
+ * `describe_source` knows the source type the same MCP flow names.
+ *
  * The MCP side goes over a real MCP transport (`callServerTool`: an in-memory
  * client and server, the tool's schema and the server's confinement); the CLI
  * side is the built binary in a child process.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { callServerTool } from '../src/mcp-client.js';
 import { cognium, FIX, PKG } from './helpers.js';
 
@@ -61,6 +67,135 @@ describe('one answer', () => {
       const strip = (o: Record<string, unknown>) => { const { analysisMs: _a, cacheHit: _c, ...rest } = o; return rest; };
       expect(strip(JSON.parse(cli.stdout))).toEqual(strip(mcp.structured!));
     }
+  });
+
+  describe('known subjects: dependency advisories and the catalogs behind a finding', () => {
+    // The server package's Maven fixture carries a hand-written OSV snapshot
+    // (`.cognium/advisory/osv-maven`: public advisory ids, other fields
+    // abridged), so `deps` takes its match branch here, not the refusal above.
+    const maven = join(SERVER_FIX, 'dependencies', 'maven-multi');
+    const strip = (o: Record<string, unknown>) => { const { analysisMs: _a, cacheHit: _c, ...rest } = o; return rest; };
+    type Match = { name: string; version: string; advisory: { id: string } };
+    const ids = (ms: Match[]) => ms.map((m) => `${m.name}@${m.version} ${m.advisory.id}`);
+    const LOG4J = ['GHSA-7rjr-3q55-vv33', 'GHSA-8489-44mv-ggj8', 'GHSA-jfh8-c2jp-5v3q'];
+    let tmp: string;
+    let head: string;
+    beforeAll(() => {
+      // The head pin: log4j bumped to 2.17.1 in the parent and re-resolved in app.
+      tmp = realpathSync(mkdtempSync(join(tmpdir(), 'cognium-deps-')));
+      head = join(tmp, 'head');
+      cpSync(maven, head, { recursive: true });
+      const pom = join(head, 'pom.xml');
+      writeFileSync(pom, readFileSync(pom, 'utf8').replace('<log4j.version>2.14.1<', '<log4j.version>2.17.1<'));
+      const tree = join(head, 'app', 'dependency-tree.txt');
+      writeFileSync(tree, readFileSync(tree, 'utf8').replaceAll('2.14.1', '2.17.1'));
+    });
+    afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+    it('deps -f json on a tree with a snapshot: the analyze_dependencies matches, exit 1', async () => {
+      const cli = cognium(['deps', maven, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(1);
+      const mcp = await callServerTool('analyze_dependencies', { project_root: maven });
+      expect(mcp.isError, mcp.text).toBe(false);
+      const c = JSON.parse(cli.stdout) as Record<string, unknown> & { matches: Match[] };
+      expect(strip(c)).toEqual(strip(mcp.structured!));
+      // log4j-core 2.14.1 (Log4Shell and its two follow-ups) and snakeyaml 1.33.
+      expect(ids(c.matches)).toEqual([
+        ...LOG4J.map((id) => `org.apache.logging.log4j:log4j-core@2.14.1 ${id}`),
+        'org.yaml:snakeyaml@1.33 GHSA-mjmj-j48q-9wg2',
+      ]);
+    });
+
+    it('deps --baseline -f json: the delta analyze_dependencies gives with baseline_root', async () => {
+      const cli = cognium(['deps', head, '--baseline', maven, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(1);
+      const mcp = await callServerTool('analyze_dependencies', { project_root: head, baseline_root: maven });
+      expect(mcp.isError, mcp.text).toBe(false);
+      const c = JSON.parse(cli.stdout) as Record<string, unknown> & {
+        delta: { advisories: { removed: Match[]; added: Match[]; persisting: Match[] } };
+      };
+      expect(strip(c)).toEqual(strip(mcp.structured!));
+      const a = c.delta.advisories;
+      expect(a.removed.map((m) => m.advisory.id)).toEqual(LOG4J);
+      expect(a.added).toEqual([]);
+      expect(a.persisting.map((m) => m.advisory.id)).toEqual(['GHSA-mjmj-j48q-9wg2']);
+    });
+
+    // The client e2e suite's fixtures, small and synthetic, each with a fictional
+    // advisory snapshot where it has a lockfile or a resolved tree.
+    it.each([
+      ['typescript', 'e2e-fixture-widget@2.1.0 TEST-E2E-NPM-0001'],
+      ['java', 'org.example.e2e:parsekit@1.2.0 TEST-E2E-MVN-0001'],
+    ])('deps -f json on the e2e %s fixture: the analyze_dependencies matches', async (language, match) => {
+      const root = join(SERVER_FIX, 'e2e', language);
+      const cli = cognium(['deps', root, '-f', 'json']);
+      expect(cli.code, cli.stderr).toBe(1);
+      const mcp = await callServerTool('analyze_dependencies', { project_root: root });
+      expect(mcp.isError, mcp.text).toBe(false);
+      const c = JSON.parse(cli.stdout) as Record<string, unknown> & { matches: Match[] };
+      expect(strip(c)).toEqual(strip(mcp.structured!));
+      expect(ids(c.matches)).toEqual([match]);
+    });
+
+    type CliFinding = { type: string; line: number; cwe?: string; rule_title?: string; source?: { line: number } };
+    type Flow = { file: string; sink_line: number; sink_type: string; source_line: number; source_type: string };
+    /** `cognium scan -f json` and MCP `scan` on one tree: both finding sets, and the MCP taint flows. */
+    async function scanBoth(root: string): Promise<{ cli: Array<CliFinding & { file: string }>; cliSet: string[]; mcpSet: string[]; flows: Flow[] }> {
+      const run = cognium(['scan', root, '-f', 'json', '-q']);
+      expect([0, 1], run.stderr).toContain(run.code);
+      const report = JSON.parse(run.stdout) as { results: Array<{ file: string; vulnerabilities: CliFinding[] }> };
+      const cli = report.results.flatMap((r) => r.vulnerabilities.map((v) => ({ ...v, file: r.file })));
+      const mcp = await callServerTool('scan', { path: root });
+      expect(mcp.isError, mcp.text).toBe(false);
+      const s = mcp.structured as { findings: Array<{ file: string; line: number; rule_id: string }>; taintFlows: Flow[] };
+      return {
+        cli,
+        cliSet: [...new Set(cli.map((v) => key(v.file, v.line, v.type)))].sort(),
+        mcpSet: [...new Set([
+          ...s.findings.map((f) => key(f.file, f.line, f.rule_id)),
+          ...s.taintFlows.map((t) => key(t.file, t.sink_line, t.sink_type)),
+        ])].sort(),
+        flows: s.taintFlows,
+      };
+    }
+
+    // [subject, root, language for the catalogs, the taint findings pinned (basename:line rule)]
+    const subjects: Array<[string, () => string, string, string[]]> = [
+      ['vuln (java)', () => join(FIX, 'vuln'), 'java', ['UserController.java:9 sql_injection']],
+      ['e2e typescript', () => join(SERVER_FIX, 'e2e', 'typescript'), 'typescript', ['server.ts:9 sql_injection']],
+      ['e2e java', () => join(SERVER_FIX, 'e2e', 'java'), 'java', ['AdminServlet.java:12 command_injection']],
+      ['e2e python', () => join(SERVER_FIX, 'e2e', 'python'), 'python', []],
+      ['e2e go', () => join(SERVER_FIX, 'e2e', 'go'), 'go', []],
+    ];
+
+    it.each(subjects)('scan %s: the same findings as MCP scan, the taint findings pinned', async (_name, root, _language, pinned) => {
+      const { cli, cliSet, mcpSet } = await scanBoth(root());
+      expect(cliSet).toEqual(mcpSet);
+      const taint = cli.filter((v) => v.source).map((v) => `${basename(v.file)}:${v.line} ${v.type}`).sort();
+      expect(taint).toEqual(pinned);
+    });
+
+    it.each(subjects.filter(([, , , pinned]) => pinned.length > 0))(
+      'describe_sink and describe_source know each taint finding the CLI reports on %s',
+      async (_name, root, language) => {
+        const { cli, flows } = await scanBoth(root());
+        const taint = cli.filter((v) => v.source);
+        expect(taint.length).toBeGreaterThan(0);
+        for (const v of taint) {
+          // The sink's catalog entry carries the CWE and title the CLI printed.
+          const sink = await callServerTool('describe_sink', { sink_type: v.type, language });
+          expect(sink.isError, sink.text).toBe(false);
+          expect(sink.structured).toMatchObject({ sink_type: v.type, cwe: v.cwe, name: v.rule_title });
+          // The same flow through MCP names its source type; the source catalog has patterns for it.
+          const flow = flows.find((f) => f.file === v.file && f.sink_line === v.line && f.sink_type === v.type);
+          expect(flow, `${v.file}:${v.line} ${v.type}`).toBeDefined();
+          expect(flow!.source_line).toBe(v.source!.line);
+          const source = await callServerTool('describe_source', { source_type: flow!.source_type, language });
+          expect(source.isError, source.text).toBe(false);
+          expect((source.structured as { totalPatterns: number }).totalPatterns).toBeGreaterThan(0);
+        }
+      },
+    );
   });
 
   describe('graph facts, byte for byte (5.1)', () => {
