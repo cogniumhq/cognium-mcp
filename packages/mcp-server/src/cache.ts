@@ -15,7 +15,14 @@ import {
   type NavigationIndex,
   type ProjectAnalysis,
 } from 'circle-ir';
-import { collectFiles, indexMtimes, mtimesEqual, SKIPPED_DIRECTORIES } from './util/files.js';
+import {
+  collectFiles,
+  collectResources,
+  indexMtimes,
+  indexResourceMtimes,
+  mtimesEqual,
+  SKIPPED_DIRECTORIES,
+} from './util/files.js';
 import { ensureAnalyzer } from './util/wasm.js';
 
 /**
@@ -36,6 +43,8 @@ interface CacheEntry {
   key: string;
   analysis: ProjectAnalysis;
   mtimes: Map<string, number>;
+  /** The `*.properties` / `*.plist` files the analysis read (cognium-mcp#134). */
+  resourceMtimes: Map<string, number>;
   computedAt: number;
   analysisMs: number;
 }
@@ -88,8 +97,13 @@ export class ProjectCache {
 
     const langOpt = opts.language as ProjectScanOptions['language'];
     const currentMtimes = indexMtimes(absRoot, langOpt ? { language: langOpt as never } : {});
+    const currentResourceMtimes = indexResourceMtimes(absRoot);
 
-    if (existing && mtimesEqual(existing.mtimes, currentMtimes)) {
+    if (
+      existing &&
+      mtimesEqual(existing.mtimes, currentMtimes) &&
+      mtimesEqual(existing.resourceMtimes, currentResourceMtimes)
+    ) {
       // Touch for LRU: re-insert to move to the end of the Map's iteration order.
       this.entries.delete(key);
       this.entries.set(key, existing);
@@ -102,12 +116,15 @@ export class ProjectCache {
     }
 
     const files = collectFiles(absRoot, langOpt ? { language: langOpt as never } : {});
+    // What the CLI forwards on a directory scan, so both doors give one answer (cognium-mcp#134).
+    const resources = collectResources(absRoot);
     const t0 = Date.now();
     const analysis = await analyzeProject(
       files.map(f => ({ code: f.code, filePath: f.filePath, language: f.language })),
       {
         ...(opts.disabledPasses ? { disabledPasses: opts.disabledPasses } : {}),
         ...(opts.crossFileBudgetMs !== undefined ? { crossFileBudgetMs: opts.crossFileBudgetMs } : {}),
+        ...(resources.size > 0 ? { resources } : {}),
       },
     );
     const analysisMs = Date.now() - t0;
@@ -116,6 +133,7 @@ export class ProjectCache {
       key,
       analysis,
       mtimes: currentMtimes,
+      resourceMtimes: currentResourceMtimes,
       computedAt: Date.now(),
       analysisMs,
     };
