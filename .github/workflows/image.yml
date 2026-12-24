@@ -1,0 +1,105 @@
+name: Image
+
+# Builds the server's container image from this commit and smoke-tests it over
+# stdio. It pushes nothing: the image exists only on the runner, and the job
+# records its image id. Publishing an image is a separate, reviewed step.
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
+      - 'packages/mcp-server/**'
+      - scripts/check-dockerfile.mjs
+      - scripts/image-smoke.mjs
+      - 'image/**'
+      - .github/workflows/image.yml
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - package.json
+      - package-lock.json
+      - tsconfig.base.json
+      - 'packages/mcp-server/**'
+      - scripts/check-dockerfile.mjs
+      - scripts/image-smoke.mjs
+      - 'image/**'
+      - .github/workflows/image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: image-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  image:
+    name: image build + smoke (no push)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Dockerfile pins
+        run: node scripts/check-dockerfile.mjs
+      - name: Build the server target
+        run: |
+          version="$(node -p "require('./packages/mcp-server/package.json').version")"
+          docker build --target server \
+            --build-arg VERSION="$version" \
+            --build-arg REVISION="$GITHUB_SHA" \
+            --iidfile image.iid \
+            -t cognium-mcp-server:ci .
+      - name: Smoke over stdio (read-only root, no network, no capabilities)
+        run: >-
+          node scripts/image-smoke.mjs --
+          docker run --rm -i --read-only --network none --cap-drop ALL
+          --security-opt no-new-privileges cognium-mcp-server:ci
+      - name: Build the call target
+        run: |
+          version="$(node -p "require('./packages/mcp-server/package.json').version")"
+          docker build --target call \
+            --build-arg VERSION="$version" \
+            --build-arg REVISION="$GITHUB_SHA" \
+            --iidfile call.iid \
+            -t cognium-mcp-call:ci .
+      - name: One batch through the call target (read-only root, no network, no capabilities)
+        run: |
+          mkdir -p callfx/tree/src callout
+          chmod 0777 callout
+          printf 'const http = require("http");\nhttp.createServer((req, res) => { eval(req.url); res.end(); }).listen(8080);\n' > callfx/tree/src/app.js
+          tar -cf callfx/tree.tar -C callfx/tree .
+          echo '{"schema":"mcp-call/1","calls":[{"tool":"scan","arguments":{"path":"."}},{"tool":"scan","arguments":{"path":"../etc"}}]}' > callfx/req.json
+          docker run --rm --read-only --tmpfs /tmp --network none --cap-drop ALL \
+            --security-opt no-new-privileges \
+            -v "$PWD/callfx:/in:ro" -v "$PWD/callout:/out" \
+            cognium-mcp-call:ci --request /in/req.json --source /in/tree.tar --out /out
+          node -e '
+            const o = JSON.parse(require("fs").readFileSync("callout/output.json", "utf8"));
+            const fail = (m) => { console.error(m); process.exit(1); };
+            if (o.schema !== "mcp-call-result/1" || o.error !== null) fail("bad result: " + JSON.stringify(o.error));
+            const [scan, refused] = o.results;
+            if (scan.result.isError || scan.result.structuredContent?.fileCount !== 1) fail("scan did not read the tree");
+            if (scan.result.structuredContent.provenance !== "deterministic") fail("scan provenance is not deterministic");
+            if (!refused.result.isError) fail("a path outside the tree was not refused");
+            console.log(`call ok: ${o.server.name} ${o.server.version}, ${scan.result.structuredContent.findings.length} findings`);
+          '
+      - name: Record the images
+        run: |
+          {
+            echo "### cognium-mcp images (not pushed)"
+            echo "- commit: \`$GITHUB_SHA\`"
+            echo "- server image id: \`$(cat image.iid)\`"
+            echo "- call image id: \`$(cat call.iid)\`"
+            docker image inspect cognium-mcp-server:ci cognium-mcp-call:ci \
+              --format '- {{index .Config.Labels "org.opencontainers.image.title"}}: user `{{.Config.User}}`, size {{.Size}} bytes, version label `{{index .Config.Labels "org.opencontainers.image.version"}}`'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
