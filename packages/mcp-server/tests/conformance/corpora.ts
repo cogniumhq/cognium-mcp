@@ -44,11 +44,9 @@ export const CORPORA = {
   owasp: {
     url: 'https://github.com/OWASP-Benchmark/BenchmarkJava.git',
     commit: '86d670ff5ef683a73ba81926c7ba69412e77d364',
-    // Not yet `src/main/resources/benchmark.properties`, from which the hash cases
-    // load their algorithm: the CLI forwards it to the engine and the server
-    // does not, so the doors differ on 00003 and 00029 (cognium-mcp#134). It
-    // joins the subject in the PR that fixes that.
-    files: Object.keys(OWASP_TRUTH).map(owaspCase),
+    // `src/main/resources/benchmark.properties` too: the hash cases load their
+    // algorithm from it, and both doors forward it to the engine (cognium-mcp#134).
+    files: [...Object.keys(OWASP_TRUTH).map(owaspCase), 'src/main/resources/benchmark.properties'],
     truth: Object.fromEntries(
       Object.entries(OWASP_TRUTH).map(([n, [cwe, vulnerable]]) => [`BenchmarkTest${n}.java`, { cwe, vulnerable }]),
     ),
