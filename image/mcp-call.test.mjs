@@ -10,7 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_CALLS, RESULT_SCHEMA, checkTreeLinks, main, parseRequest, resolveInputs, rewritePaths } from './mcp-call.mjs';
+import { MAX_CALLS, RESULT_SCHEMA, checkTreeLinks, main, parseRequest, prepareTree, resolveInputs, rewritePaths } from './mcp-call.mjs';
 
 function scratch() {
   return mkdtempSync(join(tmpdir(), 'mcp-call-test-'));
@@ -152,4 +152,14 @@ test('main reports its own faults in output.json and exits 1', async () => {
   assert.equal(await main(['--request', join(d, 'req.json'), '--source', join(d, 'bad.tar'), '--out', join(d, 'out2')], { PATH: process.env.PATH, TMPDIR: join(d, 't2') }), 1);
   assert.equal(JSON.parse(readFileSync(join(d, 'out2', 'output.json'), 'utf8')).error.reason, 'source_unreadable');
   assert.equal(await main(['--request'], {}), 1);
+});
+
+test('prepareTree checks a directory source for links out, as it does an archive', () => {
+  const d = scratch();
+  const tree = join(d, 'tree');
+  mkdirSync(tree);
+  writeFileSync(join(tree, 'a.js'), '1;\n');
+  assert.equal(prepareTree(tree, d, 'unused'), tree);
+  symlinkSync(tmpdir(), join(tree, 'out'));
+  assert.throws(() => prepareTree(tree, d, 'unused'), /source_link_outside/);
 });

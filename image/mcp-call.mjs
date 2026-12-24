@@ -134,10 +134,14 @@ export function checkTreeLinks(root) {
   }
 }
 
-/** Makes a directory from a tar archive or uses a directory as given; returns its path. */
+/** Makes a directory from a tar archive, or uses a directory as given; either way refuses a link out of it. Returns its path. */
 export function prepareTree(input, scratch, name) {
   const st = statSync(input);
-  if (st.isDirectory()) return resolve(input);
+  if (st.isDirectory()) {
+    const dir = resolve(input);
+    checkTreeLinks(dir);
+    return dir;
+  }
   const dest = join(scratch, name);
   mkdirSync(dest, { recursive: true });
   // GNU tar strips a leading `/` and refuses members with `..`; owner and
@@ -269,7 +273,7 @@ export async function main(argv, env = process.env) {
     const sourceRoot = inputs.source ? prepareTree(inputs.source, scratch, 'src') : null;
     const extras = new Map();
     for (const [i, p] of inputs.extras) {
-      extras.set(i, statSync(p).isDirectory() || !/\.(tar|tgz|tar\.gz)$/.test(p) ? p : prepareTree(p, scratch, `input-${i}`));
+      extras.set(i, statSync(p).isDirectory() || /\.(tar|tgz|tar\.gz)$/.test(p) ? prepareTree(p, scratch, `input-${i}`) : p);
     }
     const prepared = calls.map((c) => {
       const r = rewritePaths(c.arguments, sourceRoot, extras);
