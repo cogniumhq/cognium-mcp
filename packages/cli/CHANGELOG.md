@@ -10,6 +10,12 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Fixed
+
+- `cognium deps` in the text format printed `?` instead of the advisory id on
+  every match. It now prints the id (`advisory.id`). The `-f json` output and
+  the exit codes are unchanged.
+
 ## [5.3.1] - 2026-12-24
 
 Tested against `circle-ir` **4.30.2**, `@cognium/mcp-server` **1.2.1** and
