@@ -10,15 +10,17 @@ npm run build
 npm test
 ```
 
-Node.js 20.19 or newer. The server package is `packages/mcp-server`; the plugin
-is `plugins/cognium-dev` and has no build.
+Node.js 20.19 or newer. The server package is `packages/mcp-server`; the CLI
+(the `cognium` command) is `packages/cli`; the plugin is `plugins/cognium-dev`
+and has no build.
 
 ## What a change needs
 
 - **Tests.** Coverage thresholds in `packages/mcp-server/vitest.config.ts` gate
   CI and only ratchet upward.
-- **A changelog entry** in `packages/mcp-server/CHANGELOG.md` for anything a
-  consumer could notice. If a consumer that does not adapt would get a wrong
+- **A changelog entry** for anything a consumer could notice: a change to the
+  server goes in `packages/mcp-server/CHANGELOG.md`, and a change to the CLI
+  goes in `packages/cli/CHANGELOG.md`. If a consumer that does not adapt would get a wrong
   answer rather than an error, the entry needs a `Consumer Impact` section
   naming exactly what changes.
 - **No tool removed, renamed or reshaped** without a major version. The
