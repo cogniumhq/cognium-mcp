@@ -37,6 +37,9 @@ Optional, from the `circle-ir-ai` module (PolyForm-NC, `npm i -g circle-ir-ai`):
 | 2 | usage or configuration error |
 | 3 | a file was not analysed whole (only with `--fail-on-partial`) |
 
+`deps` has no `--severity`: it exits 1 when at least one advisory matches a dependency, and 0 when none does.
+`callers` and `callees` exit 0 whatever they find, since their answers are facts, and 2 for a bad request.
+
 ## Limits
 
 - It is static analysis. It reads source code and does not run it, so it cannot see runtime configuration, deployed infrastructure, or flaws in business logic and authorization that leave no source-to-sink path.
