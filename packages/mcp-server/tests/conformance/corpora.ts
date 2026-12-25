@@ -40,6 +40,28 @@ const OWASP_TRUTH: Record<string, [cwe: string, vulnerable: boolean]> = {
   '00004': ['CWE-501', true], '00031': ['CWE-501', true], '00097': ['CWE-501', false],
 };
 
+/**
+ * OWASP BenchmarkPython 0.1 (GPL-3.0, fetched at test time like the Java slice):
+ * per category of `expectedresults-0.1.csv`, the first two real cases and the
+ * first safe one.
+ */
+const OWASP_PY_TRUTH: Record<string, [cwe: string, vulnerable: boolean]> = {
+  '00165': ['CWE-78', true], '00166': ['CWE-78', true], '00350': ['CWE-78', false], // cmdi
+  '00074': ['CWE-94', true], '00159': ['CWE-94', true], '00073': ['CWE-94', false], // codeinj
+  '00078': ['CWE-502', true], '00164': ['CWE-502', true], '00079': ['CWE-502', false], // deserialization
+  '00054': ['CWE-328', true], '00057': ['CWE-328', true], '00055': ['CWE-328', false], // hash
+  '00265': ['CWE-90', true], '00266': ['CWE-90', true], '00076': ['CWE-90', false], // ldapi
+  '00001': ['CWE-22', true], '00002': ['CWE-22', true], '00004': ['CWE-22', false], // pathtraver
+  '00067': ['CWE-601', true], '00068': ['CWE-601', true], '00069': ['CWE-601', false], // redirect
+  '00064': ['CWE-614', true], '00065': ['CWE-614', true], '00337': ['CWE-614', false], // securecookie
+  '00099': ['CWE-89', true], '00283': ['CWE-89', true], '00011': ['CWE-89', false], // sqli
+  '00072': ['CWE-501', true], '00153': ['CWE-501', true], '00070': ['CWE-501', false], // trustbound
+  '00025': ['CWE-330', true], '00026': ['CWE-330', true], '00032': ['CWE-330', false], // weakrand
+  '00018': ['CWE-643', true], '00019': ['CWE-643', true], '00013': ['CWE-643', false], // xpathi
+  '00096': ['CWE-79', true], '00097': ['CWE-79', true], '00082': ['CWE-79', false], // xss
+  '00205': ['CWE-611', true], '00294': ['CWE-611', true], '00017': ['CWE-611', false], // xxe
+};
+
 export const CORPORA = {
   owasp: {
     url: 'https://github.com/OWASP-Benchmark/BenchmarkJava.git',
@@ -63,12 +85,22 @@ export const CORPORA = {
       'src/testcases/CWE89_SQL_Injection/s02/CWE89_SQL_Injection__getParameter_Servlet_executeQuery_01.java',
     ],
   },
+  owaspPython: {
+    url: 'https://github.com/OWASP-Benchmark/BenchmarkPython.git',
+    commit: 'f1291485808b66e20ddb6b01b10dc71b3df8c8ba',
+    files: Object.keys(OWASP_PY_TRUTH).map((n) => `testcode/BenchmarkTest${n}.py`),
+    truth: Object.fromEntries(
+      Object.entries(OWASP_PY_TRUTH).map(([n, [cwe, vulnerable]]) => [`BenchmarkTest${n}.py`, { cwe, vulnerable }]),
+    ),
+  },
 } as const satisfies Record<string, Corpus>;
 
 export type CorpusName = keyof typeof CORPORA;
 
 /** The repository's own small TypeScript project (five files, one SQL injection). */
 export const TYPESCRIPT_SUBJECT = realpathSync(resolve(here, '..', 'fixtures', 'e2e', 'typescript'));
+/** A synthetic Go service: two handlers that reach a sink, one that does not. */
+export const GO_SUBJECT = realpathSync(resolve(here, '..', 'fixtures', 'conformance', 'go-http'));
 
 const git = (cwd: string, args: string[]) =>
   execFileSync('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], timeout: 180_000 });

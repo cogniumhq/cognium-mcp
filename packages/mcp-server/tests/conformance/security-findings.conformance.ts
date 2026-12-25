@@ -2,7 +2,8 @@
  * Security findings conformance: the MCP server against the engine CLI.
  *
  * For each known subject (an OWASP BenchmarkJava slice, a Juliet Java slice,
- * the repository's small TypeScript project) the server is spawned over stdio,
+ * the repository's small TypeScript project, an OWASP BenchmarkPython slice)
+ * the server is spawned over stdio,
  * the way a client runs it, and the `cognium` CLI scans the same tree. Each
  * findings tool must agree with the CLI's own report for the same subject on
  * the same engine:
@@ -16,9 +17,9 @@
  *   attack_surface_summary
  *   check_sanitizer       the catalog answers a known sanitizer and a known non-sanitizer.
  *
- * On the OWASP slice the OWASP scorecard rule (a case is flagged when a
+ * On both OWASP slices the OWASP scorecard rule (a case is flagged when a
  * finding in its file carries the category's CWE) must give the same verdict
- * per case through both doors, and the real cases flagged are pinned.
+ * per case through both doors, and the real and safe cases flagged are pinned.
  *
  * On the Juliet slice, at method level: every case has a taint path whose
  * sink is in its bad() method and none in a good*() method, through both doors.
@@ -39,7 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { CORPORA, TYPESCRIPT_SUBJECT, materialize } from './corpora.js';
+import { CORPORA, GO_SUBJECT, TYPESCRIPT_SUBJECT, materialize, type CorpusName } from './corpora.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkgRoot = resolve(here, '..', '..');
@@ -117,13 +118,22 @@ async function call(s: Session, name: string, args: Record<string, unknown>): Pr
 const key = (file: string, line: number, rule: string) => `${file}|${line}|${rule}`;
 const sorted = (s: Iterable<string>) => [...s].sort();
 
-interface Subject { name: string; root: () => string; language?: string }
+interface Subject { name: string; root: () => string; language?: string; corpus?: CorpusName }
 
 const SUBJECTS: Subject[] = [
-  { name: 'OWASP BenchmarkJava 1.2 slice (33 cases, 11 categories)', root: () => materialize('owasp') },
-  { name: 'Juliet Java 1.3 slice (6 cases)', root: () => materialize('juliet') },
+  { name: 'OWASP BenchmarkJava 1.2 slice (33 cases, 11 categories)', corpus: 'owasp', root: () => materialize('owasp') },
+  { name: 'Juliet Java 1.3 slice (6 cases)', corpus: 'juliet', root: () => materialize('juliet') },
   { name: 'TypeScript project (repo fixture)', root: () => TYPESCRIPT_SUBJECT },
+  { name: 'Go service (synthetic handlers)', root: () => GO_SUBJECT },
+  { name: 'OWASP BenchmarkPython 0.1 slice (42 cases, 14 categories)', corpus: 'owaspPython', root: () => materialize('owaspPython') },
 ];
+
+/** The subject built from a corpus, by name, so a subject added anywhere in the list cannot shift it. */
+function subjectOf(corpus: CorpusName): Subject {
+  const s = SUBJECTS.find((x) => x.corpus === corpus);
+  if (!s) throw new Error(`no subject for corpus ${corpus}`);
+  return s;
+}
 
 let session: Session;
 const roots = new Map<string, string>();
@@ -207,16 +217,17 @@ for (const subject of SUBJECTS) {
   });
 }
 
-describe('OWASP scorecard rule: the same verdict per case through both doors', () => {
-  it('flags the same cases, and the real cases flagged are pinned', async () => {
-    const root = roots.get(SUBJECTS[0].name)!;
-    const truth = CORPORA.owasp.truth;
+type Truth = Readonly<Record<string, { cwe: string; vulnerable: boolean }>>;
+
+function scorecard(label: string, subject: Subject, truth: Truth, pinnedTp: number, pinnedFp: number): void {
+  it(`${label}: flags the same cases, and the real and safe cases flagged are pinned`, async () => {
+    const root = roots.get(subject.name)!;
     const cli = cliScan(root);
     const scan = await call(session, 'scan', { path: root });
     const flagged = (pairs: Array<[file: string, cwe: string | undefined]>) => {
       const out = new Set<string>();
       for (const [file, cwe] of pairs) {
-        const t = truth[basename(file) as keyof typeof truth];
+        const t = truth[basename(file)];
         if (t && cwe === t.cwe) out.add(basename(file));
       }
       return out;
@@ -234,14 +245,14 @@ describe('OWASP scorecard rule: the same verdict per case through both doors', (
     // The benchmark line for the PR and the session note.
     const missed = real.filter((f) => !viaMcp.has(f));
     console.log(
-      `[conformance] OWASP slice on ${cli.version}: TP ${tp.length}/${real.length}, FP ${fp.length}/${safe.length}` +
+      `[conformance] ${label} on ${cli.version}: TP ${tp.length}/${real.length}, FP ${fp.length}/${safe.length}` +
         (missed.length ? `; missed ${missed.join(', ')}` : '') +
         (fp.length ? `; flagged safe ${fp.join(', ')}` : ''),
     );
-    expect(tp.length).toBeGreaterThanOrEqual(PINNED_OWASP_TP);
-    expect(fp.length).toBeLessThanOrEqual(PINNED_OWASP_FP);
+    expect(tp.length).toBeGreaterThanOrEqual(pinnedTp);
+    expect(fp.length).toBeLessThanOrEqual(pinnedFp);
   });
-});
+}
 
 /**
  * Real cases of the slice flagged at the time of writing: 22 of 22 on the
@@ -258,9 +269,27 @@ const PINNED_OWASP_TP = 22;
  */
 const PINNED_OWASP_FP = 0;
 
+/**
+ * The Python slice at the time of writing (cognium 5.3.1, circle-ir 4.30.2):
+ * 10 of 28 real cases flagged, through both doors alike, and 0 of 14 safe ones.
+ * The ten are the non-taint categories (hash, redirect, securecookie,
+ * trustbound, weakrand). Every taint category is missed: BenchmarkPython
+ * declares each route inside `def init(app):`, and the engine reports no flow
+ * from a handler nested in a function (the same handler at module level gives
+ * its CWE-78). When that is fixed this pin rises; a drop is a regression to
+ * explain, and so is any safe case flagged.
+ */
+const PINNED_OWASP_PY_TP = 10;
+const PINNED_OWASP_PY_FP = 0;
+
+describe('OWASP scorecard rule: the same verdict per case through both doors', () => {
+  scorecard('OWASP slice', subjectOf('owasp'), CORPORA.owasp.truth, PINNED_OWASP_TP, PINNED_OWASP_FP);
+  scorecard('OWASP Python slice', subjectOf('owaspPython'), CORPORA.owaspPython.truth, PINNED_OWASP_PY_TP, PINNED_OWASP_PY_FP);
+});
+
 describe('Juliet method level: every bad() flagged, no good*() flagged, through both doors', () => {
   it('each case has a taint path whose sink is in bad(), and none in a good method', async () => {
-    const root = roots.get(SUBJECTS[1].name)!;
+    const root = roots.get(subjectOf('juliet').name)!;
     // The method a line falls in: the last `public|private void name(` at or above it.
     const methodAt = (file: string, line: number): string => {
       let name = '(class)';
@@ -283,6 +312,40 @@ describe('Juliet method level: every bad() flagged, no good*() flagged, through 
     const cases = CORPORA.juliet.files.map((f) => basename(f));
     // One verdict per case, and it is bad(): no case missed, no good method flagged.
     expect(viaMcp).toEqual(sorted(cases.map((c) => `${c} bad`)));
+  });
+});
+
+describe('Go handlers: both injections flagged, the parameterised query not, through both doors', () => {
+  it('flags the command and SQL sinks, and no taint sink in safeHandler', async () => {
+    const root = GO_SUBJECT;
+    const lines = readFileSync(resolve(root, 'main.go'), 'utf8').split('\n');
+    const lineOf = (needle: string) => {
+      const i = lines.findIndex((l) => l.includes(needle));
+      expect(i, `main.go has ${needle}`).toBeGreaterThanOrEqual(0);
+      return i + 1;
+    };
+    const cmdLine = lineOf('exec.Command(');
+    const sqlLine = lineOf('db.Query("SELECT name FROM users WHERE id = " + id)');
+    const safeLine = lineOf('db.Query("SELECT name FROM users WHERE id = ?", id)');
+
+    const cli = cliScan(root);
+    const viaCli = new Set<string>(
+      cli.results
+        .filter((r) => basename(r.file) === 'main.go')
+        .flatMap((r) => r.vulnerabilities.filter((v) => v.source).map((v) => `${v.line} ${v.type}`)),
+    );
+    const scan = await call(session, 'scan', { path: root });
+    const viaMcp = new Set<string>(
+      scan.taintFlows
+        .filter((t: Answer) => basename(t.file) === 'main.go')
+        .map((t: Answer) => `${t.sink_line} ${t.sink_type}`),
+    );
+    for (const [door, set] of [['CLI', viaCli], ['MCP', viaMcp]] as const) {
+      expect(set, door).toContain(`${cmdLine} command_injection`);
+      expect(set, door).toContain(`${sqlLine} sql_injection`);
+      expect([...set].filter((k) => k.startsWith(`${safeLine} `)), `${door}: safeHandler`).toEqual([]);
+    }
+    expect(sorted(viaMcp)).toEqual(sorted(viaCli));
   });
 });
 
