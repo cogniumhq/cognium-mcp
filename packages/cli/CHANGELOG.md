@@ -12,6 +12,10 @@ and the `cognium-ai` command line.
 
 ### Fixed
 
+- `cognium deps snapshot --ecosystem <list>` is honoured: `npm` downloads only
+  the npm snapshot, and an unknown name (`nosuch`, `maven,nosuch`) is a usage
+  error (exit 2, stderr names it and says `maven,npm` is expected) before
+  anything is downloaded. It used to ignore the option (#146).
 - `cognium deps --ecosystem ""` (or `,`) is a usage error: a message on stderr
   saying `maven,npm` is expected, nothing on stdout, exit code 2. It used to
   check no dependency and exit 0 (#144).
