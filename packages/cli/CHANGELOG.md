@@ -10,6 +10,12 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Fixed
+
+- `cognium deps --ecosystem ""` (or `,`) is a usage error: a message on stderr
+  saying `maven,npm` is expected, nothing on stdout, exit code 2. It used to
+  check no dependency and exit 0 (#144).
+
 ## [5.3.1] - 2026-12-24
 
 Tested against `circle-ir` **4.30.2**, `@cognium/mcp-server` **1.2.1** and
