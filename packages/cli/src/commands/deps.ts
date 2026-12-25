@@ -95,18 +95,23 @@ export function registerDepsCommand(program: Command): void {
   deps
     .command('snapshot [path]')
     .description('download the OSV advisory snapshot into <path>/.cognium/advisory (the one base command that uses the network)')
-    .option('--ecosystem <list>', 'maven,npm', 'maven,npm')
+    .option('--ecosystem <list>', 'maven,npm [default: maven,npm]')
     .option('--out <dir>', 'target directory [default: <path>/.cognium/advisory]')
-    .action(async (path: string | undefined, opts: { ecosystem: string; out?: string }) => {
+    .action(async (path: string | undefined, _opts: unknown, cmd: Command) => {
+      // The parent `deps` also declares --ecosystem, so commander gives it the value.
+      const opts = cmd.optsWithGlobals() as { ecosystem?: string; out?: string };
       const root = resolve(path ?? '.');
       const outRoot = resolve(opts.out ?? join(root, '.cognium', 'advisory'));
-      for (const eco of opts.ecosystem.split(',').map((e) => e.trim()).filter(Boolean)) {
-        const osv = OSV_ECOSYSTEM[eco];
-        if (!osv) {
+      const ecos = (opts.ecosystem ?? 'maven,npm').split(',').map((e) => e.trim()).filter(Boolean);
+      for (const eco of ecos) {
+        if (!OSV_ECOSYSTEM[eco]) {
           process.stderr.write(`cognium deps snapshot: unknown ecosystem '${eco}' (expected maven,npm)\n`);
           process.exitCode = EXIT.usage;
           return;
         }
+      }
+      for (const eco of ecos) {
+        const osv = OSV_ECOSYSTEM[eco];
         const url = `${OSV_BASE}/${osv}/all.zip`;
         process.stderr.write(`cognium deps snapshot: downloading ${url} (network)\n`);
         const res = await fetch(url);
