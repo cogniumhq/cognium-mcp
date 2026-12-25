@@ -17,7 +17,7 @@ Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](h
 | --- | --- |
 | `cognium scan <path>` | security and quality findings; `-f text\|json\|sarif` |
 | `cognium metrics <path>` | software quality metrics |
-| `cognium sbom <path>` | CycloneDX 1.5 or SPDX 2.3 from your manifests |
+| `cognium sbom <path>` | CycloneDX 1.5 or SPDX 2.3 from your manifests; `-f cyclonedx\|spdx` |
 | `cognium deps [path]` | known advisories in Maven, Gradle and npm dependencies, from an OSV snapshot (`cognium deps snapshot` fetches one) |
 | `cognium deadcode` · `reach` · `entries` · `depcalls` | graph facts: dead code, removal reach, entry points, calls into a Maven artifact |
 | `cognium callers` · `callees` | who calls a method, what a method calls, each answer with its tier (MCP `find_callers` / `find_callees`) |
