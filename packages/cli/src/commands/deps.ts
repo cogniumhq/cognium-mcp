@@ -57,6 +57,11 @@ export function registerDepsCommand(program: Command): void {
         return;
       }
       const ecosystems = opts.ecosystem?.split(',').map((e) => e.trim()).filter(Boolean);
+      if (ecosystems?.length === 0) {
+        process.stderr.write(`cognium deps: --ecosystem names no ecosystem (expected maven,npm)\n`);
+        process.exitCode = EXIT.usage;
+        return;
+      }
       for (const e of ecosystems ?? []) {
         if (!(e in OSV_ECOSYSTEM)) {
           process.stderr.write(`cognium deps: unknown ecosystem '${e}' (expected maven,npm)\n`);

@@ -9,6 +9,15 @@ cognium scan ./src
 
 Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](https://cognium.net/#waitlist). The open-source checking engine runs today.
 
+**Contents**
+
+- [The server](#the-server)
+- [What this repository promises](#what-this-repository-promises)
+- [Development](#development)
+- [Where the engine lives](#where-the-engine-lives)
+- [License](#license)
+- [Getting help](#getting-help)
+
 | | What | Where |
 |---|---|---|
 | [`cognium`](./packages/cli) | The one CLI: `scan`, `metrics`, `sbom`, `deps`, graph facts, `recheck`, and `cognium mcp`. Replaces `cognium-dev` and the `cognium-ai` command line ([migrating](./packages/cli/README.md#migrating-from-cognium-dev-and-cognium-ai)) | [![npm](https://img.shields.io/npm/v/cognium.svg)](https://www.npmjs.com/package/cognium) |
@@ -76,6 +85,8 @@ npm test
 npm run lint
 npm run check:pins
 ```
+
+Run the tests with `npm test`, which runs the `mcp-server` and `cli` workspace suites.
 
 Node.js 20.19 or newer. See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 [RELEASING.md](./RELEASING.md).
