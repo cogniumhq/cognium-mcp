@@ -31,7 +31,7 @@ function textReport(s: Record<string, unknown>): string {
   const deps = (s.dependencies as unknown[] | undefined) ?? [];
   const lines = [`${deps.length} dependenc${deps.length === 1 ? 'y' : 'ies'}, ${matches.length} advisory match${matches.length === 1 ? '' : 'es'}`];
   for (const m of matches) {
-    const id = String(m.id ?? m.advisory_id ?? '?');
+    const id = String((m.advisory as { id?: unknown } | undefined)?.id ?? m.id ?? m.advisory_id ?? '?');
     const pkg = String(m.name ?? m.package ?? '');
     const ver = String(m.version ?? '');
     lines.push(`  ${id}  ${pkg}${ver ? `@${ver}` : ''}`);

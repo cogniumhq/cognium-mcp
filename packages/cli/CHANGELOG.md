@@ -15,6 +15,9 @@ and the `cognium-ai` command line.
 - `cognium deps --ecosystem ""` (or `,`) is a usage error: a message on stderr
   saying `maven,npm` is expected, nothing on stdout, exit code 2. It used to
   check no dependency and exit 0 (#144).
+- `cognium deps` in the text format printed `?` instead of the advisory id on
+  every match. It now prints the id (`advisory.id`). The `-f json` output and
+  the exit codes are unchanged (#141).
 
 ## [5.3.1] - 2026-12-24
 
