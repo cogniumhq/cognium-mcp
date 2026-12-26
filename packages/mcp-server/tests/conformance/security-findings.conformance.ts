@@ -280,7 +280,7 @@ describe('Juliet method level: every bad() flagged, no good*() flagged, through 
     const a = await call(session, 'taint_paths', { project_root: root, max_paths: 500 });
     const viaMcp = verdicts(a.paths.map((p: Answer) => ({ file: p.sink.file, line: p.sink.line })));
     expect(viaMcp).toEqual(viaCli);
-    const cases = CORPORA.juliet.files.map((f) => basename(f));
+    const cases = CORPORA.juliet.files.filter((f) => f.startsWith('src/testcases/')).map((f) => basename(f));
     // One verdict per case, and it is bad(): no case missed, no good method flagged.
     expect(viaMcp).toEqual(sorted(cases.map((c) => `${c} bad`)));
   });
