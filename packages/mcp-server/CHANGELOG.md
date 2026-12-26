@@ -6,6 +6,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - Unreleased
+
+Tested against `circle-ir` **4.31.0** (pin moved from 4.30.2). No tool, input or
+output schema changes. This is a new circle-ir **minor**: an optional tool module
+built against circle-ir 4.30 (`circle-ir-ai` 4.60.x) is refused at load by this
+release.
+circle-ir 4.31 changes analysis results, so scan results can differ:
+new rules `hardcoded-credential-value`, `predictable-secret`,
+`dom-unescaped-html`, `jwt-missing-expiry`, `plaintext-password-encoder` and
+`info-disclosure-stacktrace`; `sensitive-data-in-log` covers Java, Python and
+Go; JS/TS and Python find more flows through text built in steps, arrays and
+destructured request objects; and several false positives are gone in JS/TS,
+Python, Java and C#. `require-entry-path` now also applies to `taint_paths`, so
+a flow in a method no entry point reaches can drop out of a project scan. See
+the circle-ir changelog.
+
 ### Fixed
 
 - `scan` and the tools that share its analysis now forward the tree's

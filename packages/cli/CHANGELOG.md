@@ -10,6 +10,29 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.3.2] - Unreleased
+
+Tested against `circle-ir` **4.31.0**, `@cognium/mcp-server` **1.2.2** and
+`@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
+moves from 4.30.2 to 4.31.0, a new minor: an optional `circle-ir-ai` module
+built on 4.30 (4.60.x) is refused at load. No command, flag or output-format
+changes from the engine.
+circle-ir 4.31 changes analysis results, so scan results can differ:
+new rules `hardcoded-credential-value`, `predictable-secret`,
+`dom-unescaped-html`, `jwt-missing-expiry`, `plaintext-password-encoder` and
+`info-disclosure-stacktrace`; `sensitive-data-in-log` covers Java, Python and
+Go; JS/TS and Python find more flows through text built in steps, arrays and
+destructured request objects; and several false positives are gone in JS/TS,
+Python, Java and C#. `require-entry-path` now also applies to `taint_paths`, so
+a flow in a method no entry point reaches can drop out of a project scan. See
+the circle-ir changelog.
+
+### Changed
+
+- The scan passes the engine the names Python modules import from the project's
+  own files, so `xml-entity-expansion` gives the same answer with one thread or
+  several.
+
 ### Fixed
 
 - `cognium deps --ecosystem ""` (or `,`) is a usage error: a message on stderr
