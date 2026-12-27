@@ -30,6 +30,7 @@ import {
   parseMavenDependencies, parseTychoTargetDependencies, parseGradleDependencies,
   parseMavenResolvedDependencies, parseGradleLockfile,
   parseCargoDependencies, parseCargoLockDependencies, parseGoDependencies,
+  isProjectResourceFile, isDotResourceName, MAX_RESOURCE_BYTES,
   toCycloneDx, toSpdx,
   licenseFromPackageJson, applyLicenses,
   type Dependency, type SbomMetadata, type LicenseMap,
@@ -795,11 +796,19 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
 }
 
 /**
- * #591: project resource files that analysis passes may read (`*.properties`),
- * and `*.plist` property lists, scanned for credentials (#1311). Collected from a directory scan with the same skip rules as `collectFiles`
- * (dot-directories, `SCAN_SKIPPED_DIRECTORIES`, `--exclude-tests`, config
- * `exclude`). Keys
- * are the file paths as found; a file over 1 MB is ignored.
+ * #591: project resource files that analysis passes may read, forwarded to
+ * circle-ir `AnalyzerOptions.resources`. The set is circle-ir's own:
+ * `isProjectResourceFile(path)` decides which files count (`*.properties`,
+ * `*.plist` and now `*.yaml`/`*.yml`, `.env*`, and the build manifests
+ * `pom.xml` / `build.gradle` / `package.json` / `requirements*.txt` /
+ * `pyproject.toml` / `Pipfile`; lockfiles are excluded), so when the engine
+ * moves (e.g. an OpenAPI handler rule that reads `openapi.yaml`) the CLI picks
+ * it up with no change here. Collected from a directory scan with the same
+ * skip rules as `collectFiles` (dot-directories, `SCAN_SKIPPED_DIRECTORIES`,
+ * `--exclude-tests`, config `exclude`); a dot-file that is itself a resource
+ * (`.env`, `.env.local`) is kept via `isDotResourceName`. Keys are the file
+ * paths as found; a file over `MAX_RESOURCE_BYTES` (1 MB) is ignored, so a
+ * huge YAML file cannot stall the scan.
  */
 export async function collectResourceFiles(
   targetPath: string,
@@ -809,7 +818,7 @@ export async function collectResourceFiles(
   const out = new Map<string, string>();
   const pathStat = await stat(targetPath);
   if (pathStat.isFile()) {
-    if (!/\.(?:properties|plist)$/i.test(targetPath) || pathStat.size > 1_000_000) return out;
+    if (!isProjectResourceFile(targetPath) || pathStat.size > MAX_RESOURCE_BYTES) return out;
     if (excludeTests && isTestFile(targetPath)) return out;
     const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
     if (excludePatterns && matchesAnyPattern(relativePath, excludePatterns)) return out;
@@ -820,7 +829,10 @@ export async function collectResourceFiles(
   const entries = (await readdir(targetPath, { withFileTypes: true }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
-    if (entry.name.startsWith('.') || (!entry.isFile() && isScanSkippedDirectory(entry.name))) continue;
+    // Dot-files are skipped like `collectFiles`, except `.env`-style resources
+    // (`isDotResourceName`) which the engine reads; dot-directories stay out.
+    const isDotResource = entry.isFile() && isDotResourceName(entry.name);
+    if ((entry.name.startsWith('.') && !isDotResource) || (!entry.isFile() && isScanSkippedDirectory(entry.name))) continue;
     if (excludeTests && /^(test|tests|__tests__|spec|__mocks__)$/i.test(entry.name)) continue;
     const fullPath = join(targetPath, entry.name);
     const relativePath = basePath ? relative(basePath, fullPath) : fullPath;
@@ -853,8 +865,10 @@ interface AnalyzeOptions {
    */
   projectProfile?: ProjectProfile | Map<string, ProjectProfile>;
   /**
-   * `*.properties` and `*.plist` files from the scan set, forwarded to
-   * circle-ir `AnalyzerOptions.resources` (#591, #1311). Directory scans only.
+   * The scan set's project resource files (circle-ir `isProjectResourceFile`:
+   * `*.properties`, `*.plist`, `*.yaml`/`*.yml`, `.env*` and build manifests),
+   * forwarded to circle-ir `AnalyzerOptions.resources` (#591, #1311). Directory
+   * scans only.
    */
   resources?: ReadonlyMap<string, string>;
   /**

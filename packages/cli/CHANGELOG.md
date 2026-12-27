@@ -10,6 +10,22 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Changed
+
+- `scan` now hands the engine every project resource file that circle-ir's
+  `isProjectResourceFile` accepts — in addition to `*.properties` / `*.plist`
+  that was already forwarded, this adds `*.yaml` / `*.yml`, `.env*` and the
+  build manifests (`pom.xml`, `build.gradle`, `package.json`,
+  `requirements*.txt`, `pyproject.toml`, `Pipfile`; lockfiles stay excluded).
+  The size cap is circle-ir's `MAX_RESOURCE_BYTES` (1 MB), so a huge YAML file
+  cannot stall the scan. The "which files" decision now lives entirely in the
+  engine, so a future engine rule that reads a resource (e.g. an OpenAPI
+  handler rule over `openapi.yaml`) takes effect with no CLI change.
+  **Consumer Impact:** on the current engine this widens the resource set the
+  existing resource passes read, so a project with a secret in a YAML or
+  `.env` file, or a Spring build manifest, can now surface more findings than
+  before; no new finding comes from the unreleased handler rules.
+
 ## [5.3.2] - 2026-12-27
 
 Tested against `circle-ir` **4.32.0**, `@cognium/mcp-server` **1.2.2** and
