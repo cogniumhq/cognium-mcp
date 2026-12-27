@@ -11,12 +11,22 @@ import { Bun, TEST_DIR } from './bun-compat.js';
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
+import { MAX_RESOURCE_BYTES } from 'circle-ir';
 
 const CLI = resolve(TEST_DIR, '../src/cli.ts');
 
 interface Report {
   summary: { unsupportedFiles: number; unsupportedFilesByExtension: Record<string, number> };
   results: Array<{ file: string; vulnerabilities: Array<{ type: string }> }>;
+}
+
+async function scanJson(dir: string): Promise<Report> {
+  const out = join(dir, 'report.json');
+  const proc = Bun.spawn(['bun', 'run', CLI, 'scan', dir, '-f', 'json', '-q', '-o', out], {
+    stdout: 'pipe', stderr: 'pipe', env: { ...process.env, NO_COLOR: '1' }, cwd: dir,
+  });
+  await proc.exited;
+  return JSON.parse(await Bun.file(out).text()) as Report;
 }
 
 let root: string;
@@ -61,5 +71,17 @@ describe('scan: resource files (#159)', () => {
     expect(credOn('docker-compose.yml')).toBe(false);
     expect(credOn('.env')).toBe(false);
     expect(credOn('app.properties')).toBe(true);
+  });
+
+  test('a resource too large to read is counted as unsupported, not dropped silently', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cog-big-'));
+    try {
+      writeFileSync(join(dir, 'big.yaml'), 'x: ' + 'a'.repeat(MAX_RESOURCE_BYTES + 1) + '\n');
+      writeFileSync(join(dir, 'app.py'), 'def h():\n    pass\n');
+      const doc = await scanJson(dir);
+      expect(doc.summary.unsupportedFilesByExtension['.yaml']).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

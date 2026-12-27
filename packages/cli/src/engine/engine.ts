@@ -640,7 +640,8 @@ interface CollectFilesOptions {
    * include/exclude pattern, `--exclude-tests` or the dot-file rule is not
    * counted, nor is a resource file the analysis reads (the set
    * `isProjectResourceFile` accepts: `*.properties`, `*.plist`, `*.yaml`/
-   * `*.yml`, `.env*` and the build manifests).
+   * `*.yml`, `.env*` and the build manifests). A resource too large to read
+   * (over `MAX_RESOURCE_BYTES`) *is* counted — it was not analysed.
    */
   unsupported?: Map<string, number>;
 }
@@ -749,7 +750,13 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
     if (fileMatchesLanguage(targetPath, language)) {
       // Apply include/exclude patterns
       if (patternsAllow()) files.push(targetPath);
-    } else if (options.unsupported && detectLanguage(targetPath) === null && !isProjectResourceFile(targetPath) && patternsAllow()) {
+    } else if (
+      options.unsupported && detectLanguage(targetPath) === null && patternsAllow()
+      // Not a resource the analysis reads, OR a resource too big to read: either
+      // way it was not analysed, so count it rather than drop it silently. The
+      // size bound matches `collectResourceFiles` (circle-ir `MAX_RESOURCE_BYTES`).
+      && (!isProjectResourceFile(targetPath) || pathStat.size > MAX_RESOURCE_BYTES)
+    ) {
       const ext = unsupportedExtensionKey(targetPath);
       options.unsupported.set(ext, (options.unsupported.get(ext) ?? 0) + 1);
     }

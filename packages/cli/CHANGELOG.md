@@ -18,11 +18,12 @@ and the `cognium-ai` command line.
   build manifests (`pom.xml`, `build.gradle`, `package.json`,
   `requirements*.txt`, `pyproject.toml`, `Pipfile`; lockfiles stay excluded).
   The size cap is circle-ir's `MAX_RESOURCE_BYTES` (1 MB), so a huge YAML file
-  cannot stall the scan. The "which files" decision now lives entirely in the
-  engine, so a future engine rule that reads a resource (e.g. an OpenAPI
-  handler rule over `openapi.yaml`) takes effect with no CLI change. Files the
-  engine reads as resources are no longer also counted under "skipped: no
-  analyser".
+  cannot stall the scan (a resource over the cap is reported under the
+  skipped-file count, not dropped silently). The "which files" decision now
+  lives entirely in the engine, so a future engine rule that reads a resource
+  (e.g. an OpenAPI handler rule over `openapi.yaml`) takes effect with no CLI
+  change. Files the engine reads as resources are no longer also counted under
+  "skipped: no analyser".
   **Consumer Impact:** results can change on the current engine, up and down,
   and so the exit code can flip between 0 and 2/1 on upgrade:
   - the config passes now read the wider set, so a real misconfiguration in a
