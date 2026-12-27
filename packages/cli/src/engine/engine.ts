@@ -30,6 +30,7 @@ import {
   parseMavenDependencies, parseTychoTargetDependencies, parseGradleDependencies,
   parseMavenResolvedDependencies, parseGradleLockfile,
   parseCargoDependencies, parseCargoLockDependencies, parseGoDependencies,
+  isProjectResourceFile, isDotResourceName, MAX_RESOURCE_BYTES,
   toCycloneDx, toSpdx,
   licenseFromPackageJson, applyLicenses,
   type Dependency, type SbomMetadata, type LicenseMap,
@@ -637,14 +638,30 @@ interface CollectFilesOptions {
    * extension (`(none)` for a file without one). The walk adds to it; the
    * caller reports the counts. A file left out by `--language`, an
    * include/exclude pattern, `--exclude-tests` or the dot-file rule is not
-   * counted, nor is a resource file the analysis reads (`*.properties`,
-   * `*.plist`).
+   * counted, nor is a resource file the analysis reads (the set
+   * `isProjectResourceFile` accepts: `*.properties`, `*.plist`, `*.yaml`/
+   * `*.yml`, `.env*` and the build manifests). A resource too large to read
+   * (over `MAX_RESOURCE_BYTES`) *is* counted — it was not analysed.
    */
   unsupported?: Map<string, number>;
 }
 
-/** Resource files the analysis reads although they are not source code (#591, #1311). */
-const RESOURCE_FILE_RE = /\.(?:properties|plist)$/i;
+/**
+ * circle-ir's config-secrets `hardcoded-credential` rule is noisy on the
+ * config files this build newly forwards (compose/dev/example defaults, type
+ * words, header names), enough to turn a passing scan red on an upgrade, so
+ * those findings are held back from the newly-forwarded resource types until
+ * the rule is fixed in circle-ir (cognium-mcp#159 review). `*.properties` /
+ * `*.plist` keep their findings as before this change, and the precise config
+ * rules (cookies, actuator, debug, session timeout) are kept everywhere.
+ */
+const HELD_BACK_NEW_RESOURCE_FINDING_TYPES: ReadonlySet<string> = new Set(['hardcoded-credential']);
+/** `*.properties` / `*.plist`: the resource files forwarded before the set was widened. */
+const LEGACY_RESOURCE_RE = /\.(?:properties|plist)$/i;
+/** A resource file this build forwards that circle-ir did not receive from the CLI before. */
+function isNewlyForwardedResource(file: string): boolean {
+  return isProjectResourceFile(file) && !LEGACY_RESOURCE_RE.test(file);
+}
 
 /** The key a file is counted under in `CollectFilesOptions.unsupported`. */
 export function unsupportedExtensionKey(filePath: string): string {
@@ -733,7 +750,13 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
     if (fileMatchesLanguage(targetPath, language)) {
       // Apply include/exclude patterns
       if (patternsAllow()) files.push(targetPath);
-    } else if (options.unsupported && detectLanguage(targetPath) === null && !RESOURCE_FILE_RE.test(targetPath) && patternsAllow()) {
+    } else if (
+      options.unsupported && detectLanguage(targetPath) === null && patternsAllow()
+      // Not a resource the analysis reads, OR a resource too big to read: either
+      // way it was not analysed, so count it rather than drop it silently. The
+      // size bound matches `collectResourceFiles` (circle-ir `MAX_RESOURCE_BYTES`).
+      && (!isProjectResourceFile(targetPath) || pathStat.size > MAX_RESOURCE_BYTES)
+    ) {
       const ext = unsupportedExtensionKey(targetPath);
       options.unsupported.set(ext, (options.unsupported.get(ext) ?? 0) + 1);
     }
@@ -795,11 +818,19 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
 }
 
 /**
- * #591: project resource files that analysis passes may read (`*.properties`),
- * and `*.plist` property lists, scanned for credentials (#1311). Collected from a directory scan with the same skip rules as `collectFiles`
- * (dot-directories, `SCAN_SKIPPED_DIRECTORIES`, `--exclude-tests`, config
- * `exclude`). Keys
- * are the file paths as found; a file over 1 MB is ignored.
+ * #591: project resource files that analysis passes may read, forwarded to
+ * circle-ir `AnalyzerOptions.resources`. The set is circle-ir's own:
+ * `isProjectResourceFile(path)` decides which files count (`*.properties`,
+ * `*.plist` and now `*.yaml`/`*.yml`, `.env*`, and the build manifests
+ * `pom.xml` / `build.gradle` / `package.json` / `requirements*.txt` /
+ * `pyproject.toml` / `Pipfile`; lockfiles are excluded), so when the engine
+ * moves (e.g. an OpenAPI handler rule that reads `openapi.yaml`) the CLI picks
+ * it up with no change here. Collected from a directory scan with the same
+ * skip rules as `collectFiles` (dot-directories, `SCAN_SKIPPED_DIRECTORIES`,
+ * `--exclude-tests`, config `exclude`); a dot-file that is itself a resource
+ * (`.env`, `.env.local`) is kept via `isDotResourceName`. Keys are the file
+ * paths as found; a file over `MAX_RESOURCE_BYTES` (1 MB) is ignored, so a
+ * huge YAML file cannot stall the scan.
  */
 export async function collectResourceFiles(
   targetPath: string,
@@ -809,7 +840,7 @@ export async function collectResourceFiles(
   const out = new Map<string, string>();
   const pathStat = await stat(targetPath);
   if (pathStat.isFile()) {
-    if (!/\.(?:properties|plist)$/i.test(targetPath) || pathStat.size > 1_000_000) return out;
+    if (!isProjectResourceFile(targetPath) || pathStat.size > MAX_RESOURCE_BYTES) return out;
     if (excludeTests && isTestFile(targetPath)) return out;
     const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
     if (excludePatterns && matchesAnyPattern(relativePath, excludePatterns)) return out;
@@ -820,7 +851,10 @@ export async function collectResourceFiles(
   const entries = (await readdir(targetPath, { withFileTypes: true }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
-    if (entry.name.startsWith('.') || (!entry.isFile() && isScanSkippedDirectory(entry.name))) continue;
+    // Dot-files are skipped like `collectFiles`, except `.env`-style resources
+    // (`isDotResourceName`) which the engine reads; dot-directories stay out.
+    const isDotResource = entry.isFile() && isDotResourceName(entry.name);
+    if ((entry.name.startsWith('.') && !isDotResource) || (!entry.isFile() && isScanSkippedDirectory(entry.name))) continue;
     if (excludeTests && /^(test|tests|__tests__|spec|__mocks__)$/i.test(entry.name)) continue;
     const fullPath = join(targetPath, entry.name);
     const relativePath = basePath ? relative(basePath, fullPath) : fullPath;
@@ -853,8 +887,10 @@ interface AnalyzeOptions {
    */
   projectProfile?: ProjectProfile | Map<string, ProjectProfile>;
   /**
-   * `*.properties` and `*.plist` files from the scan set, forwarded to
-   * circle-ir `AnalyzerOptions.resources` (#591, #1311). Directory scans only.
+   * The scan set's project resource files (circle-ir `isProjectResourceFile`:
+   * `*.properties`, `*.plist`, `*.yaml`/`*.yml`, `.env*` and build manifests),
+   * forwarded to circle-ir `AnalyzerOptions.resources` (#591, #1311). Directory
+   * scans only.
    */
   resources?: ReadonlyMap<string, string>;
   /**
@@ -1175,6 +1211,9 @@ async function scanProject(
   // #1311: findings in resource files (`*.plist`), which have no per-file analysis.
   const resourceResults = new Map<string, ScanResult>();
   for (const finding of projectResult.resource_findings ?? []) {
+    // #159 review: hold back the noisy credential rule on the newly-forwarded
+    // resource types until it is fixed in circle-ir.
+    if (HELD_BACK_NEW_RESOURCE_FINDING_TYPES.has(finding.rule_id) && isNewlyForwardedResource(finding.file)) continue;
     let r = resourceResults.get(finding.file);
     if (r === undefined) {
       r = { file: finding.file, vulnerabilities: [] };
