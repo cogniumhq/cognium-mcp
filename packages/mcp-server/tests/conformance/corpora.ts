@@ -54,7 +54,14 @@ export const CORPORA = {
   juliet: {
     url: 'https://github.com/find-sec-bugs/juliet-test-suite.git',
     commit: 'b2c6df3733e2176fe7097e4784895c6891632b4c',
+    // The support classes run each case: `main` -> `mainFromParent` ->
+    // `runTest` -> `bad()` / `good()`. Without them nothing reaches a case, and
+    // circle-ir 4.31's entry-path gate drops its taint path.
     files: [
+      'src/testcasesupport/AbstractTestCase.java',
+      'src/testcasesupport/AbstractTestCaseBase.java',
+      'src/testcasesupport/AbstractTestCaseServlet.java',
+      'src/testcasesupport/AbstractTestCaseServletBase.java',
       'src/testcases/CWE23_Relative_Path_Traversal/CWE23_Relative_Path_Traversal__Environment_01.java',
       'src/testcases/CWE23_Relative_Path_Traversal/CWE23_Relative_Path_Traversal__getParameter_Servlet_01.java',
       'src/testcases/CWE78_OS_Command_Injection/CWE78_OS_Command_Injection__Environment_01.java',

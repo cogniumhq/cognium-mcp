@@ -20,6 +20,8 @@ import {
   type CircleIR,
   javaProjectOpensResponseStream,
   jsOrmEvidence,
+  pythonFixedImports,
+  pythonStarNames,
   pythonProjectOwnedModels,
   TOOL_ARGUMENTS_TAG,
   parseNpmDependencies, parseNpmLockDependencies,
@@ -1139,6 +1141,12 @@ async function scanProject(
     ...(javaProjectOpensResponseStream(filesWithCode) ? { javaOpensResponseStream: true } : {}),
     // The same for what a JS/TS module defines as an ORM model or repository.
     jsOrmEvidence: jsOrmEvidence(filesWithCode),
+    // And for the names Python modules import from the project's own files
+    // whose value is fixed there.
+    pythonFixedImports: await pythonFixedImports(filesWithCode),
+    // And for the files where a star import of a project module replaces the
+    // framework's `url_for` or `reverse`.
+    pythonStarNames: pythonStarNames(filesWithCode),
     // The speculative Flask IDOR rule needs the models the project gives an
     // owner, usually declared in another module; worked out here for the same reason.
     ...(analyzeOpts?.includeSpeculative
