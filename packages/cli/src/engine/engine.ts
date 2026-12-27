@@ -638,14 +638,29 @@ interface CollectFilesOptions {
    * extension (`(none)` for a file without one). The walk adds to it; the
    * caller reports the counts. A file left out by `--language`, an
    * include/exclude pattern, `--exclude-tests` or the dot-file rule is not
-   * counted, nor is a resource file the analysis reads (`*.properties`,
-   * `*.plist`).
+   * counted, nor is a resource file the analysis reads (the set
+   * `isProjectResourceFile` accepts: `*.properties`, `*.plist`, `*.yaml`/
+   * `*.yml`, `.env*` and the build manifests).
    */
   unsupported?: Map<string, number>;
 }
 
-/** Resource files the analysis reads although they are not source code (#591, #1311). */
-const RESOURCE_FILE_RE = /\.(?:properties|plist)$/i;
+/**
+ * circle-ir's config-secrets `hardcoded-credential` rule is noisy on the
+ * config files this build newly forwards (compose/dev/example defaults, type
+ * words, header names), enough to turn a passing scan red on an upgrade, so
+ * those findings are held back from the newly-forwarded resource types until
+ * the rule is fixed in circle-ir (cognium-mcp#159 review). `*.properties` /
+ * `*.plist` keep their findings as before this change, and the precise config
+ * rules (cookies, actuator, debug, session timeout) are kept everywhere.
+ */
+const HELD_BACK_NEW_RESOURCE_FINDING_TYPES: ReadonlySet<string> = new Set(['hardcoded-credential']);
+/** `*.properties` / `*.plist`: the resource files forwarded before the set was widened. */
+const LEGACY_RESOURCE_RE = /\.(?:properties|plist)$/i;
+/** A resource file this build forwards that circle-ir did not receive from the CLI before. */
+function isNewlyForwardedResource(file: string): boolean {
+  return isProjectResourceFile(file) && !LEGACY_RESOURCE_RE.test(file);
+}
 
 /** The key a file is counted under in `CollectFilesOptions.unsupported`. */
 export function unsupportedExtensionKey(filePath: string): string {
@@ -734,7 +749,7 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
     if (fileMatchesLanguage(targetPath, language)) {
       // Apply include/exclude patterns
       if (patternsAllow()) files.push(targetPath);
-    } else if (options.unsupported && detectLanguage(targetPath) === null && !RESOURCE_FILE_RE.test(targetPath) && patternsAllow()) {
+    } else if (options.unsupported && detectLanguage(targetPath) === null && !isProjectResourceFile(targetPath) && patternsAllow()) {
       const ext = unsupportedExtensionKey(targetPath);
       options.unsupported.set(ext, (options.unsupported.get(ext) ?? 0) + 1);
     }
@@ -1189,6 +1204,9 @@ async function scanProject(
   // #1311: findings in resource files (`*.plist`), which have no per-file analysis.
   const resourceResults = new Map<string, ScanResult>();
   for (const finding of projectResult.resource_findings ?? []) {
+    // #159 review: hold back the noisy credential rule on the newly-forwarded
+    // resource types until it is fixed in circle-ir.
+    if (HELD_BACK_NEW_RESOURCE_FINDING_TYPES.has(finding.rule_id) && isNewlyForwardedResource(finding.file)) continue;
     let r = resourceResults.get(finding.file);
     if (r === undefined) {
       r = { file: finding.file, vulnerabilities: [] };
