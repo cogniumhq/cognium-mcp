@@ -10,13 +10,13 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
-## [5.3.2] - Unreleased
+## [5.3.2] - 2026-12-27
 
 Tested against `circle-ir` **4.32.0**, `@cognium/mcp-server` **1.2.2** and
 `@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
 moves from 4.30.2 to 4.32.0, two minors: an optional `circle-ir-ai` module
-built on 4.30 (4.60.x, 4.61.0) is refused at load. No command, flag or output-format
-changes from the engine.
+built on 4.30 (4.60.x, 4.61.0) is refused at load; install 4.62.0 or later.
+No command, flag or output-format changes from the engine.
 circle-ir 4.31 and 4.32 change analysis results, so scan results can differ:
 new rules `hardcoded-credential-value`, `predictable-secret`,
 `dom-unescaped-html`, `jwt-missing-expiry`, `plaintext-password-encoder` and

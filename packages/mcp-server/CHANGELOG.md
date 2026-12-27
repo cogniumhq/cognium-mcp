@@ -6,12 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.2.2] - Unreleased
+## [1.2.2] - 2026-12-27
 
-Tested against `circle-ir` **4.32.0** (pin moved from 4.30.2). No tool, input or
-output schema changes. This is a new circle-ir **minor**: an optional tool module
-built against circle-ir 4.30 (`circle-ir-ai` 4.60.x, 4.61.0) is refused at load by this
-release.
+Tested against `circle-ir` **4.32.0** (pin moved from 4.30.2) and `circle-ir-ai`
+**4.62.0**. No tool, input or output schema changes. This is a new circle-ir
+**minor**: an optional tool module built against circle-ir 4.30 (`circle-ir-ai`
+4.60.x, 4.61.0) is refused at load by this release; use `circle-ir-ai` 4.62.0 or
+later on 4.32.
 circle-ir 4.31 and 4.32 change analysis results, so scan results can differ:
 new rules `hardcoded-credential-value`, `predictable-secret`,
 `dom-unescaped-html`, `jwt-missing-expiry`, `plaintext-password-encoder` and
