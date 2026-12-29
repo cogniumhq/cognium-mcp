@@ -40,7 +40,7 @@ export function makeTaintPathsHandler(ctx: ToolContext) {
     max_paths?: number;
   }): Promise<ToolResult> => {
     const root = resolve(args.project_root);
-    const { analysis, cacheHit, analysisMs, fileCount } = await ctx.cache.getOrCompute(root, {});
+    const { analysis, cacheHit, analysisMs, found, missed } = await ctx.cache.getOrCompute(root, {});
     const cap = args.max_paths ?? 50;
 
     let paths = analysis.taint_paths;
@@ -55,7 +55,7 @@ export function makeTaintPathsHandler(ctx: ToolContext) {
       cacheHit,
       analysisMs,
       crossFileBudgetExceeded: analysis.cross_file_budget_exceeded === true,
-      coverage: coverageOf(analysis, fileCount),
+      coverage: coverageOf(analysis, found, missed),
       totalMatching: totalCount,
       truncated,
       paths: items.map(p => ({

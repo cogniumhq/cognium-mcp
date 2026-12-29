@@ -33,7 +33,7 @@ export const attackSurfaceSummaryConfig = {
 export function makeAttackSurfaceSummaryHandler(ctx: ToolContext) {
   return async (args: { project_root: string }): Promise<ToolResult> => {
     const root = resolve(args.project_root);
-    const { analysis, cacheHit, fileCount } = await ctx.cache.getOrCompute(root, {});
+    const { analysis, cacheHit, found, missed } = await ctx.cache.getOrCompute(root, {});
 
     const entryPointsByFramework: Record<string, number> = {};
     const entryPointsByLanguage: Record<string, number> = {};
@@ -97,7 +97,7 @@ export function makeAttackSurfaceSummaryHandler(ctx: ToolContext) {
     return textResult({
       projectRoot: root,
       cacheHit,
-      coverage: coverageOf(analysis, fileCount),
+      coverage: coverageOf(analysis, found, missed),
       totals: {
         files: analysis.files.length,
         entryPoints: totalEntryPoints,

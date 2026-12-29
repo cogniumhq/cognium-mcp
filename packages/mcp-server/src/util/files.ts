@@ -70,6 +70,8 @@ export interface CollectOptions {
   language?: SupportedLanguage;
   /** Absolute max number of files to collect (safety cap). */
   maxFiles?: number;
+  /** Filled by `indexMtimes` with what the walk left out: folders it could not read, the file limit. */
+  missed?: string[];
 }
 
 /**
@@ -159,12 +161,13 @@ export function indexMtimes(root: string, opts: CollectOptions = {}): Map<string
   }
 
   const stack: string[] = [absRoot];
-  while (stack.length > 0 && out.size < maxFiles) {
+  while (stack.length > 0) {
     const dir = stack.pop()!;
     let entries: import('fs').Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
+      opts.missed?.push(`folder could not be read: ${dir}`);
       continue;
     }
     for (const entry of entries) {
@@ -177,12 +180,15 @@ export function indexMtimes(root: string, opts: CollectOptions = {}): Map<string
         const lang = detectLanguage(p);
         if (!lang) continue;
         if (opts.language && lang !== opts.language) continue;
+        if (out.size >= maxFiles) {
+          opts.missed?.push(`file limit reached: only the first ${maxFiles} files were read`);
+          return out;
+        }
         try {
           out.set(p, statSync(p).mtimeMs);
         } catch {
           // ignore
         }
-        if (out.size >= maxFiles) break;
       }
     }
   }
