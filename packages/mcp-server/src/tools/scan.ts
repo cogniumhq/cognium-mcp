@@ -34,6 +34,7 @@ import { disabledPassesError, unknownDisabledPasses } from './disabled-passes.js
 import {
   truncateArray, truncateString, MAX_FINDINGS, MAX_TAINT_PATHS, MAX_STRING_LEN,
 } from '../util/serialize.js';
+import { coverageOf } from '../util/coverage.js';
 
 export const scanInputShape = {
   path: z.string().describe('Absolute path to a file or directory to scan.'),
@@ -171,8 +172,10 @@ export function makeScanHandler(ctx: ToolContext) {
       ? { ...baseOpts, disabledPasses: args.disabledPasses }
       : baseOpts;
 
-    const { analysis, cacheHit, analysisMs, fileCount } = await ctx.cache.getOrCompute(projectRoot, scanOpts);
+    const { analysis, cacheHit, analysisMs, fileCount, found, missed } = await ctx.cache.getOrCompute(projectRoot, scanOpts);
 
+    // One file asked for and without a result: no findings says nothing about it.
+    const askedMissing = !isDir && !analysis.files.some(f => f.file === absPath);
     const findings: SastFinding[] = [];
     const flows: Array<{ file: string; flow: TaintFlowInfo }> = [];
     for (const fa of analysis.files) {
@@ -230,6 +233,7 @@ export function makeScanHandler(ctx: ToolContext) {
       cacheHit,
       analysisMs,
       crossFileBudgetExceeded: analysis.cross_file_budget_exceeded === true,
+      coverage: coverageOf(analysis, found, askedMissing ? ['the file asked for was not analysed', ...missed] : missed),
       summary,
       findings: findingsSlice,
       findingsTruncated: fTrunc,

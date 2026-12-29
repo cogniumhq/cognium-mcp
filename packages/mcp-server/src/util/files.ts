@@ -70,6 +70,8 @@ export interface CollectOptions {
   language?: SupportedLanguage;
   /** Absolute max number of files to collect (safety cap). */
   maxFiles?: number;
+  /** Filled by `indexMtimes` with what the walk left out: folders it could not read, the file limit. */
+  missed?: string[];
 }
 
 /**
@@ -183,15 +185,16 @@ function walkMtimes(root: string, opts: CollectOptions, withResources: boolean):
     return out;
   }
 
-  // Without resources to find, a full source index ends the walk.
-  const stopAt = withResources ? Infinity : maxFiles;
+  let full = false;
   const stack: string[] = [absRoot];
-  while (stack.length > 0 && sources.size < stopAt) {
+  while (stack.length > 0) {
     const dir = stack.pop()!;
     let entries: import('fs').Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
+      // Past the file limit only resources are looked for: the limit is what was missed.
+      if (!full) opts.missed?.push(`folder could not be read: ${dir}`);
       continue;
     }
     for (const entry of entries) {
@@ -201,18 +204,22 @@ function walkMtimes(root: string, opts: CollectOptions, withResources: boolean):
         stack.push(join(dir, entry.name));
       } else if (entry.isFile()) {
         const lang = detectLanguage(entry.name);
-        try {
-          if (lang) {
-            if (sources.size >= maxFiles) continue;
-            if (opts.language && lang !== opts.language) continue;
-            const p = join(dir, entry.name);
-            sources.set(p, statSync(p).mtimeMs);
-            if (sources.size >= stopAt) break;
-          } else if (withResources && RESOURCE_FILE.test(entry.name)) {
-            const p = join(dir, entry.name);
-            const stf = statSync(p);
-            if (stf.size <= MAX_RESOURCE_BYTES) resources.set(p, stf.mtimeMs);
+        if (lang) {
+          if (full || (opts.language && lang !== opts.language)) continue;
+          if (sources.size >= maxFiles) {
+            opts.missed?.push(`file limit reached: only the first ${maxFiles} files were read`);
+            if (!withResources) return out;
+            full = true;
+            continue;
           }
+        } else if (!withResources || !RESOURCE_FILE.test(entry.name)) {
+          continue;
+        }
+        const p = join(dir, entry.name);
+        try {
+          const stf = statSync(p);
+          if (lang) sources.set(p, stf.mtimeMs);
+          else if (stf.size <= MAX_RESOURCE_BYTES) resources.set(p, stf.mtimeMs);
         } catch {
           // gone or unreadable: skip
         }

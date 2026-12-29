@@ -89,18 +89,19 @@ export class ProjectCache {
   async getOrCompute(
     projectRoot: string,
     opts: ProjectScanOptions,
-  ): Promise<{ analysis: ProjectAnalysis; cacheHit: boolean; analysisMs: number; fileCount: number }> {
+  ): Promise<{ analysis: ProjectAnalysis; cacheHit: boolean; analysisMs: number; fileCount: number; found: string[]; missed: string[] }> {
     await ensureAnalyzer();
     const absRoot = resolve(projectRoot);
     const key = this.cacheKey(absRoot, opts);
     const existing = this.entries.get(key);
 
     const langOpt = opts.language as ProjectScanOptions['language'];
+    const missed: string[] = [];
     // One walk for both: this runs on every call, cache hits included.
-    const { sources: currentMtimes, resources: currentResourceMtimes } = indexTreeMtimes(
-      absRoot,
-      langOpt ? { language: langOpt as never } : {},
-    );
+    const { sources: currentMtimes, resources: currentResourceMtimes } = indexTreeMtimes(absRoot, {
+      missed,
+      ...(langOpt ? { language: langOpt as never } : {}),
+    });
 
     if (
       existing &&
@@ -115,6 +116,8 @@ export class ProjectCache {
         cacheHit: true,
         analysisMs: existing.analysisMs,
         fileCount: currentMtimes.size,
+        found: [...currentMtimes.keys()],
+        missed,
       };
     }
 
@@ -145,7 +148,8 @@ export class ProjectCache {
     this.entries.set(key, entry);
     this.evictLRU();
 
-    return { analysis, cacheHit: false, analysisMs, fileCount: files.length };
+    // As on a cache hit: every file found, so one that could not be read is missed, not hidden.
+    return { analysis, cacheHit: false, analysisMs, fileCount: currentMtimes.size, found: [...currentMtimes.keys()], missed };
   }
 
   /**

@@ -10,6 +10,34 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Added
+
+- The JSON report of `scan` has a `coverage` object: `complete`, `files_found`,
+  `files_read`, `files_analysed`, and `reasons` when the scan is not complete.
+- `scan --single-list` reports findings in tests, helper scripts and development
+  settings like the others, as 5.3.2 does.
+
+### Changed
+
+- **`scan` on a directory lists findings in tests, helper scripts and development
+  settings after the others, and shows them as `low`.** No finding is dropped.
+  Passwords and keys keep their severity, and so does a flow that starts in the
+  product. A script counts as a helper when it is in `scripts/` or `script/`
+  beside a package manifest and nothing in the project names it except
+  documentation, CI files, linters, a Makefile, tests, other helpers and the
+  `package.json` scripts that only developers run. Code in a `test/` folder that
+  is part of a web address (`app/api/test/route.ts`) is product. A file given as the scan path is judged as before.
+  JSON and SARIF findings carry `area` (`test`, `helper-script` or
+  `dev-settings`) and the severity of their rule (`original_severity`, in SARIF
+  `originalSeverity`); the JSON `summary` counts them in `outsideProduct`.
+
+  **Consumer impact:** `scan --severity high` leaves these findings out and no
+  longer exits 1 for them; it says how many on stderr and in
+  `summary.outsideProductHidden`. Without `--severity`, security findings in
+  tests still exit 1. Pass `--single-list` for the old behaviour. A SARIF rule
+  keeps its own `security-severity`, so a viewer that ranks by rule, such as
+  GitHub code scanning, still shows that rank.
+
 ### Fixed
 
 - `scan --exclude-tests` leaves out three more kinds of test file: `.test` and
@@ -29,6 +57,9 @@ and the `cognium-ai` command line.
 - `scan --fail-on-partial` also exits 3 when a limit cut the scan short: the
   cross-file budget or the project size ceiling. A JSON or SARIF scan cut by
   either one now says so on stderr too.
+- A scan cut short by the project size ceiling or the cross-file budget no longer
+  ends its status line with a green tick. It shows a warning and, at the ceiling,
+  `Partial scan: 120 of 300 file(s) scanned`.
 
 ## [5.3.2] - 2026-12-27
 

@@ -137,6 +137,17 @@ describe('one walk gives the source index and the resource index', () => {
     }
   });
 
+  it('says once that the file limit was reached, in the same words as the source walk', () => {
+    for (const maxFiles of [0, 1, 3, 4]) {
+      const missed: string[] = [];
+      const alone: string[] = [];
+      indexTreeMtimes(root, { maxFiles, missed });
+      indexMtimes(root, { maxFiles, missed: alone });
+      expect(missed).toEqual(maxFiles < 4 ? [`file limit reached: only the first ${maxFiles} files were read`] : []);
+      expect(missed).toEqual(alone);
+    }
+  });
+
   it('a language filter leaves the resource files in', () => {
     const both = indexTreeMtimes(root, { language: 'python' });
     expect([...both.sources.keys()]).toEqual([join(root, 'c.py')]);
