@@ -364,7 +364,7 @@ const TEST_PATTERNS = [
   /_test\.py$/,
   /_tests\.py$/,
   /test_.*\.py$/,
-  /_tests?\.rs$/,
+  /_test\.rs$/,
   /[\/\\]tests\.rs$/,     // Rust: `mod tests;` in its own file
   /_test\.go$/,
   /Tests?\.cs$/,         // .NET: FooTest.cs / FooTests.cs
@@ -372,8 +372,13 @@ const TEST_PATTERNS = [
   /[\/\\][^\/\\]*Tests[\/\\](?:[^\/\\]+[\/\\])*[^\/\\]+\.cs$/, // .NET without the dot: LinqTests/Bugs/Bug_1.cs
 ];
 
-export function isTestFile(filePath: string): boolean {
-  return TEST_PATTERNS.some(pattern => pattern.test(filePath));
+/**
+ * True for a test file. With `root`, the directory being scanned, only the path
+ * below it counts: a checkout in `/work/tests/app` is not all tests.
+ */
+export function isTestFile(filePath: string, root?: string): boolean {
+  const path = root === undefined ? filePath : `/${relative(root, filePath)}`;
+  return TEST_PATTERNS.some(pattern => pattern.test(path));
 }
 
 // Language detection by extension. Mirrors circle-ir's detectLanguage (#1390).
@@ -724,7 +729,7 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
 
   if (pathStat.isFile()) {
     // Skip test files if excludeTests is enabled
-    if (excludeTests && isTestFile(targetPath)) {
+    if (excludeTests && isTestFile(targetPath, basePath)) {
       return files;
     }
     const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
@@ -811,7 +816,7 @@ export async function collectResourceFiles(
   const pathStat = await stat(targetPath);
   if (pathStat.isFile()) {
     if (!/\.(?:properties|plist)$/i.test(targetPath) || pathStat.size > 1_000_000) return out;
-    if (excludeTests && isTestFile(targetPath)) return out;
+    if (excludeTests && isTestFile(targetPath, basePath)) return out;
     const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
     if (excludePatterns && matchesAnyPattern(relativePath, excludePatterns)) return out;
     out.set(targetPath, readFileSync(targetPath, 'utf-8'));
