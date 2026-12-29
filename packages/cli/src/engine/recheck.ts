@@ -506,7 +506,7 @@ async function analyse(base: string, changed: string[], scope: RecheckScope): Pr
   const partialFiles: RecheckReport['partialFiles'] = [];
   const ctx: RecheckContext = { allKeys: new Set(), decls: new Map(), declNames: new Map(), inventory: new Map(), analysed: new Set(toRead), ids: new Map(), anchors: new Map() };
   if (inputs.length > 0) {
-    const project = await analyzeProject(inputs);
+    const project = await analyzeProject(inputs, { crossFileBudgetMs: 0 });
     const byFile = new Map(project.files.map(f => [f.file, f.analysis]));
     const inputByFile = new Map(inputs.map(i => [i.filePath, i]));
     const idsCache = new Map<string, StableIdFile | undefined>();

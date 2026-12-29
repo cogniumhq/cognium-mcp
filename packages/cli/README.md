@@ -35,14 +35,14 @@ Optional, from the `circle-ir-ai` module (PolyForm-NC, `npm i -g circle-ir-ai`):
 | 0 | ran; nothing at or above `--severity` |
 | 1 | security findings at or above `--severity` |
 | 2 | usage or configuration error |
-| 3 | a file was not analysed whole (only with `--fail-on-partial`) |
+| 3 | a file was not analysed whole, or a limit cut the scan short (only with `--fail-on-partial`) |
 
 ## Limits
 
 - It is static analysis. It reads source code and does not run it, so it cannot see runtime configuration, deployed infrastructure, or flaws in business logic and authorization that leave no source-to-sink path.
 - `deps` matches against the OSV snapshot you give it; it does not fetch one unless you run `deps snapshot`.
 - C#/.NET is in preview.
-- `--file-timeout-ms` and `--cross-file-budget-ms` measure wall-clock time, so with either one set the results depend on host load and can differ between identical runs. For reproducible or CI-gated scans, leave `--file-timeout-ms` at its default of 0 and set `--cross-file-budget-ms 0`; with both off, output is deterministic.
+- `--file-timeout-ms` and `--cross-file-budget-ms` measure wall-clock time, so with either one set the results depend on host load and can differ between identical runs. For reproducible or CI-gated scans, leave both at their default of 0; output is then deterministic.
 - Benchmark figures, each with its engine version and mode: [cogniumhq/sast-benchmarks](https://github.com/cogniumhq/sast-benchmarks).
 
 ## Migrating from cognium-dev and cognium-ai
