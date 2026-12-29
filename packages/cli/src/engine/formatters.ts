@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { colors } from './utils/colors.js';
 import { termSafe } from './utils/term-safe.js';
 import { version } from './version.js';
+import { outsideProductCount, pathSeverity, type FileArea, type PathArea } from './file-area.js';
 import { ruleTitle, REACT_BLOCKS_JAVASCRIPT_URL_NOTE, REACT_BLOCKS_JAVASCRIPT_URL_TAG, TOOL_ARGUMENTS_NOTE, TOOL_ARGUMENTS_TAG, type TaintPath, type CrossFileCall, type SinkType, type SastFinding } from 'circle-ir';
 
 // ─── Shared types (canonical definitions, imported by cli.ts) ────────────────
@@ -50,6 +51,13 @@ export interface Vulnerability {
    * SARIF `properties.profile` for downstream tooling.
    */
   profile?: string;
+  /**
+   * Set when the finding's file is not product: a test, a helper script or
+   * development settings (see `file-area.ts`). Such a finding is reported
+   * after the others and as `low`; `original_severity` is what its rule gave.
+   */
+  area?: FileArea;
+  original_severity?: string;
 }
 
 /**
@@ -304,7 +312,7 @@ export function executionSuccessful(notifications: readonly ScanNotification[]):
 }
 
 export interface CrossFileData {
-  taintPaths: TaintPath[];
+  taintPaths: Array<TaintPath & PathArea>;
   crossFileCalls: CrossFileCall[];
   /**
    * Set when the analyzer's cross-file budget (`crossFileBudgetMs`,
@@ -351,6 +359,11 @@ export interface CrossFileData {
    * note report them, so a skipped file never reads as a clean one.
    */
   unsupportedFiles?: Record<string, number>;
+  /**
+   * Findings outside the product that `--severity` hides now and showed at the
+   * severity their rule gave.
+   */
+  loweredHidden?: number;
 }
 
 export const SINK_SEVERITY: Record<SinkType, string> = {
@@ -783,14 +796,14 @@ const SEVERITY_ICONS: Record<string, string> = {
   low: 'i',
 };
 
-function formatCrossFilePaths(taintPaths: TaintPath[]): string {
+function formatCrossFilePaths(taintPaths: Array<TaintPath & PathArea>): string {
   if (taintPaths.length === 0) return '';
   const lines: string[] = [];
   lines.push(colors.bold(`Cross-file taint paths (${taintPaths.length} found)`));
   lines.push('');
 
   for (const p of taintPaths) {
-    const severity = SINK_SEVERITY[p.sink.type] ?? 'high';
+    const severity = pathSeverity(p);
     const colorFn = SEVERITY_COLORS[severity] || ((t: string) => t);
     const icon = SEVERITY_ICONS[severity] || '?';
     const cweTag = p.sink.cwe ? ` [${p.sink.cwe}]` : '';
@@ -815,6 +828,51 @@ function formatCrossFilePaths(taintPaths: TaintPath[]): string {
     lines.push('');
   }
   return lines.join('\n');
+}
+
+/** One file's findings in the text report. */
+function pushFileFindings(lines: string[], file: string, vulnerabilities: readonly Vulnerability[]): void {
+  lines.push(colors.bold(termSafe(file)));
+
+  for (const vuln of vulnerabilities) {
+    const colorFn = SEVERITY_COLORS[vuln.severity] || ((text: string) => text);
+    const icon = SEVERITY_ICONS[vuln.severity] || '?';
+    const cweTag = vuln.cwe ? ` [${vuln.cwe}]` : '';
+    const severityUpper = vuln.severity.charAt(0).toUpperCase() + vuln.severity.slice(1);
+
+    // Main finding line with severity, type, CWE, and category for non-security findings
+    const categoryTag = vuln.category && vuln.category !== 'security' ? ` [${vuln.category}]` : '';
+    // 3.105.0 — render the `library-api-surface:caller-responsibility` tag as
+    // a cyan `[library-api-surface]` badge so users can see *why* a finding
+    // was downgraded from CRITICAL/HIGH to MEDIUM (e.g. JEXL.evaluate sits at
+    // a caller-trust boundary). Tag string is generic and Pillar I safe.
+    const libraryApiTag = vuln.tags?.includes(LIBRARY_API_SURFACE_TAG)
+      ? ` ${colors.cyan('[library-api-surface]')}`
+      : '';
+    // A quality finding leads with its rule's title in plain words; the rule
+    // id stays beside it, as JSON and SARIF give it.
+    const label = vuln.category && vuln.category !== 'security'
+      ? `${ruleTitle(vuln.type)} [${ruleIdOf(vuln.type)}]`
+      : vuln.type;
+    lines.push(
+      `  ${colorFn(`[${icon}]`)} ${colorFn(label)} (${severityUpper})${cweTag}${categoryTag}${libraryApiTag}`
+    );
+
+    // Line number and taint flow message (escaped: it can quote a file name or scanned text)
+    lines.push(`      Line ${vuln.line}: ${termSafe(vuln.message)}`);
+
+    // Add help text for the vulnerability
+    const help = VULNERABILITY_HELP[vuln.type];
+    const fixText = vuln.fix ?? fixAdvice(vuln.type, file);
+    if (help) {
+      lines.push(`      ${help.description}`);
+    }
+    if (fixText) {
+      lines.push(colors.cyan(`      → Fix: ${fixText}`));
+    }
+  }
+
+  lines.push('');
 }
 
 export function formatResults(
@@ -860,52 +918,28 @@ export function formatResults(
       continue;
     }
 
-    lines.push(colors.bold(termSafe(result.file)));
-
-    for (const vuln of result.vulnerabilities) {
-      const colorFn = SEVERITY_COLORS[vuln.severity] || ((text: string) => text);
-      const icon = SEVERITY_ICONS[vuln.severity] || '?';
-      const cweTag = vuln.cwe ? ` [${vuln.cwe}]` : '';
-      const severityUpper = vuln.severity.charAt(0).toUpperCase() + vuln.severity.slice(1);
-
-      // Main finding line with severity, type, CWE, and category for non-security findings
-      const categoryTag = vuln.category && vuln.category !== 'security' ? ` [${vuln.category}]` : '';
-      // 3.105.0 — render the `library-api-surface:caller-responsibility` tag as
-      // a cyan `[library-api-surface]` badge so users can see *why* a finding
-      // was downgraded from CRITICAL/HIGH to MEDIUM (e.g. JEXL.evaluate sits at
-      // a caller-trust boundary). Tag string is generic and Pillar I safe.
-      const libraryApiTag = vuln.tags?.includes(LIBRARY_API_SURFACE_TAG)
-        ? ` ${colors.cyan('[library-api-surface]')}`
-        : '';
-      // A quality finding leads with its rule's title in plain words; the rule
-      // id stays beside it, as JSON and SARIF give it.
-      const label = vuln.category && vuln.category !== 'security'
-        ? `${ruleTitle(vuln.type)} [${ruleIdOf(vuln.type)}]`
-        : vuln.type;
-      lines.push(
-        `  ${colorFn(`[${icon}]`)} ${colorFn(label)} (${severityUpper})${cweTag}${categoryTag}${libraryApiTag}`
-      );
-
-      // Line number and taint flow message (escaped: it can quote a file name or scanned text)
-      lines.push(`      Line ${vuln.line}: ${termSafe(vuln.message)}`);
-
-      // Add help text for the vulnerability
-      const help = VULNERABILITY_HELP[vuln.type];
-      const fixText = vuln.fix ?? fixAdvice(vuln.type, result.file);
-      if (help) {
-        lines.push(`      ${help.description}`);
-      }
-      if (fixText) {
-        lines.push(colors.cyan(`      → Fix: ${fixText}`));
-      }
-    }
-
-    lines.push('');
+    const product = result.vulnerabilities.filter(v => !v.area);
+    if (product.length > 0) pushFileFindings(lines, result.file, product);
   }
 
-  if (crossFileData?.taintPaths.length) {
+  const productPaths = (crossFileData?.taintPaths ?? []).filter(p => !p.area);
+  if (productPaths.length > 0) {
     lines.push('');
-    lines.push(formatCrossFilePaths(crossFileData.taintPaths));
+    lines.push(formatCrossFilePaths(productPaths));
+  }
+
+  const outside = outsideProductCount(results, crossFileData);
+  if (outside > 0) {
+    lines.push('');
+    lines.push(colors.bold(`Tests, helper scripts and development settings (${outside} finding(s))`));
+    lines.push(colors.dim('Not part of the product, so shown as low; passwords and keys keep their severity. --single-list gives one list.'));
+    lines.push('');
+    for (const result of results) {
+      const found = result.vulnerabilities.filter(v => v.area);
+      if (found.length > 0) pushFileFindings(lines, result.file, found);
+    }
+    const outsidePaths = (crossFileData?.taintPaths ?? []).filter(p => p.area);
+    if (outsidePaths.length > 0) lines.push(formatCrossFilePaths(outsidePaths));
   }
 
   // 3.89.0 (#141): warn when the cross-file budget was hit. Partial taint
@@ -1010,6 +1044,10 @@ export function formatJSON(
       // Files left out because no analyser handles their type.
       unsupportedFiles: unsupportedFileTotal(crossFileData?.unsupportedFiles),
       unsupportedFilesByExtension: crossFileData?.unsupportedFiles ?? {},
+      // Findings in tests, helper scripts and development settings (`area`), and
+      // those of them `--severity` hides only because they are reported as low.
+      outsideProduct: outsideProductCount(results, crossFileData),
+      outsideProductHidden: crossFileData?.loweredHidden ?? 0,
       // Same rule as SARIF `invocations[0].executionSuccessful`.
       executionSuccessful: executionSuccessful(scanNotifications(results, crossFileData)),
     },
@@ -1168,17 +1206,18 @@ function generateRules(results: ScanResult[], crossFileData?: CrossFileData): an
   for (const result of results) {
     for (const vuln of result.vulnerabilities) {
       if (!ruleSet.has(vuln.type)) {
+        const severity = vuln.original_severity ?? vuln.severity; // the rule's own, not a lowered finding's
         ruleSet.set(vuln.type, {
           id: ruleIdOf(vuln.type),
           name: vuln.type,
           shortDescription: { text: ruleTitle(vuln.type) },
           defaultConfiguration: {
-            level: vuln.severity === 'critical' || vuln.severity === 'high' ? 'error' : 'warning',
+            level: severity === 'critical' || severity === 'high' ? 'error' : 'warning',
           },
           properties: {
-            'security-severity': vuln.severity === 'critical' ? '9.0' :
-                                 vuln.severity === 'high' ? '7.0' :
-                                 vuln.severity === 'medium' ? '5.0' : '3.0',
+            'security-severity': severity === 'critical' ? '9.0' :
+                                 severity === 'high' ? '7.0' :
+                                 severity === 'medium' ? '5.0' : '3.0',
           },
         });
       }
@@ -1188,7 +1227,7 @@ function generateRules(results: ScanResult[], crossFileData?: CrossFileData): an
   for (const p of (crossFileData?.taintPaths ?? [])) {
     const ruleId = `cross-file-${p.sink.type}`;
     if (!ruleSet.has(ruleId)) {
-      const severity = SINK_SEVERITY[p.sink.type] ?? 'high';
+      const severity = SINK_SEVERITY[p.sink.type] ?? 'high'; // the rule's own, not a lowered finding's
       ruleSet.set(ruleId, {
         id: ruleId,
         name: `cross-file-${p.sink.type}`,
@@ -1208,6 +1247,10 @@ function generateRules(results: ScanResult[], crossFileData?: CrossFileData): an
   return Array.from(ruleSet.values());
 }
 
+function areaProperties(f: { area?: FileArea; original_severity?: string }) {
+  return { ...(f.area ? { area: f.area } : {}), ...(f.original_severity ? { originalSeverity: f.original_severity } : {}) };
+}
+
 function generateSarifResults(results: ScanResult[], crossFileData?: CrossFileData): any[] {
   const sarifResults: any[] = [];
 
@@ -1215,7 +1258,7 @@ function generateSarifResults(results: ScanResult[], crossFileData?: CrossFileDa
     for (const vuln of result.vulnerabilities) {
       sarifResults.push({
         ruleId: ruleIdOf(vuln.type),
-        level: vuln.severity === 'critical' || vuln.severity === 'high' ? 'error' : 'warning',
+        level: vuln.severity === 'critical' || vuln.severity === 'high' ? 'error' : vuln.area && vuln.severity === 'low' ? 'note' : 'warning',
         message: { text: vuln.message },
         locations: [physicalLocation(result.file, vuln.line)],
         ...(vuln.source
@@ -1230,6 +1273,7 @@ function generateSarifResults(results: ScanResult[], crossFileData?: CrossFileDa
         properties: {
           cwe: vuln.cwe,
           severity: vuln.severity,
+          ...areaProperties(vuln),
           ...(vuln.fix ? { fix: vuln.fix } : {}),
           ...(vuln.tags && vuln.tags.length > 0 ? { tags: vuln.tags } : {}),
           // 3.106.0 (#169): per-finding project-profile attribution. Lets
@@ -1242,10 +1286,10 @@ function generateSarifResults(results: ScanResult[], crossFileData?: CrossFileDa
   }
 
   for (const p of (crossFileData?.taintPaths ?? [])) {
-    const severity = SINK_SEVERITY[p.sink.type] ?? 'high';
+    const severity = pathSeverity(p);
     sarifResults.push({
       ruleId: `cross-file-${p.sink.type}`,
-      level: severity === 'critical' || severity === 'high' ? 'error' : 'warning',
+      level: p.area ? 'note' : severity === 'critical' || severity === 'high' ? 'error' : 'warning',
       message: {
         text: `Cross-file taint flow from ${p.source.file}:${p.source.line} to ${p.sink.file}:${p.sink.line}`
           + (p.tags?.includes(TOOL_ARGUMENTS_TAG) ? ` — ${TOOL_ARGUMENTS_NOTE}` : ''),
@@ -1267,6 +1311,7 @@ function generateSarifResults(results: ScanResult[], crossFileData?: CrossFileDa
         cwe: p.sink.cwe,
         severity,
         confidence: p.confidence,
+        ...areaProperties(p),
         ...(p.tags && p.tags.length > 0 ? { tags: p.tags } : {}),
       },
     });

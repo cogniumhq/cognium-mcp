@@ -12,7 +12,7 @@ import {
   initAnalyzer, analyze, analyzeProject, AnalysisTimeoutError,
   setLogLevel, type LogLevel,
   setFindingsInstrumentation,
-  type SinkType, type SastFinding, type SupportedLanguage, type TaintPath,
+  type SastFinding, type SupportedLanguage, type TaintPath,
   type MetricValue, type FileMetrics,
   type PassOptions,
   type ProjectProfile,
@@ -43,7 +43,6 @@ import {
   formatResults, formatJSON, formatSARIF,
   executionSuccessful,
   scanNotifications,
-  SINK_SEVERITY,
   flowVulnerability, passFindingVulnerability, termSafe, unsupportedFilesText, unsupportedFileTotal,
   type ScanResult, type CrossFileData, type ProjectProfileSummary,
   anyPartial,
@@ -53,6 +52,7 @@ import { version } from './version.js';
 import { buildInfo } from './build-info.js';
 import { showHelp, showVersion, unknownOptions } from './utils/args.js';
 import { computeRecheck, parseRecheckOptions, recheckExitCode } from './recheck.js';
+import { FileAreas, lowerOutsideProduct, pathSeverity } from './file-area.js';
 import { startFileWatchdog, type FileWatchdog } from './file-watchdog.js';
 import { ScanPool, scanPoolSize, serveScanWorker, decodeScanError } from './scan-pool.js';
 import { isMainThread, workerData } from 'worker_threads';
@@ -422,6 +422,8 @@ interface ScanOptions {
   quiet?: boolean;
   verbose?: boolean;
   excludeTests?: boolean;
+  /** `--single-list`: tests and helper scripts reported like the product. */
+  singleList?: boolean;
   excludeCwe?: string;
   /** Path to config file (default: cognium.config.json) */
   profile?: string;
@@ -1447,6 +1449,23 @@ function printProfileExplain(
 
 // ─── Scan command ────────────────────────────────────────────────────────────
 
+/** `--severity`: one level is a minimum, a comma-separated list is an exact match. */
+function severityFilter(severity: string): (level: string) => boolean {
+  if (typeof severity !== 'string') {
+    throw new Error('--severity requires a value. Valid levels: low, medium, high, critical');
+  }
+  if (severity.includes(',')) {
+    const allowed = severity.split(',').map(s => s.trim().toLowerCase());
+    return level => allowed.includes(level.toLowerCase());
+  }
+  const order = ['low', 'medium', 'high', 'critical'];
+  const minimum = order.indexOf(severity.toLowerCase());
+  if (minimum === -1) {
+    throw new Error(`Invalid severity level: ${severity}. Must be one of: low, medium, high, critical`);
+  }
+  return level => order.indexOf(level) >= minimum;
+}
+
 async function runScan(targetPath: string, options: ScanOptions): Promise<void> {
   const spin = options.quiet ? null : spinner('Initializing analyzer...').start();
 
@@ -1716,45 +1735,9 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
       if (!options.quiet) reportStaleSuppressions(suppressions, matched);
     }
 
-    // Filter by severity if specified
-    const severityOrder = ['low', 'medium', 'high', 'critical'];
-
-    if (options.severity) {
-      if (typeof options.severity !== 'string') {
-        throw new Error('--severity requires a value. Valid levels: low, medium, high, critical');
-      }
-      // Check if multiple severities are specified (comma-separated)
-      if (options.severity.includes(',')) {
-        const allowedSeverities = options.severity.split(',').map(s => s.trim().toLowerCase());
-        for (const result of results) {
-          result.vulnerabilities = result.vulnerabilities.filter(v =>
-            allowedSeverities.includes(v.severity.toLowerCase())
-          );
-        }
-        if (crossFileData) {
-          crossFileData.taintPaths = crossFileData.taintPaths.filter(p =>
-            allowedSeverities.includes((SINK_SEVERITY[p.sink.type as SinkType] ?? 'high').toLowerCase())
-          );
-        }
-      } else {
-        // Single severity: treat as minimum level
-        const minSeverityIndex = severityOrder.indexOf(options.severity.toLowerCase());
-        if (minSeverityIndex === -1) {
-          throw new Error(`Invalid severity level: ${options.severity}. Must be one of: low, medium, high, critical`);
-        }
-        for (const result of results) {
-          result.vulnerabilities = result.vulnerabilities.filter(v =>
-            severityOrder.indexOf(v.severity) >= minSeverityIndex
-          );
-        }
-        if (crossFileData) {
-          crossFileData.taintPaths = crossFileData.taintPaths.filter(p => {
-            const sev = SINK_SEVERITY[p.sink.type as SinkType] ?? 'high';
-            return severityOrder.indexOf(sev) >= minSeverityIndex;
-          });
-        }
-      }
-    }
+    // Findings outside the product go on their own list, as low. Only in a
+    // directory scan: a file named on the command line is what was asked about.
+    if (isDir && !options.singleList) lowerOutsideProduct(results, crossFileData, new FileAreas(absPath));
 
     // Filter by excluded CWEs if specified
     if (options.excludeCwe) {
@@ -1795,6 +1778,27 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
         if (!allowedCategories.includes('security') && !allowedCategories.includes('hardening')) {
           crossFileData.entryPathDropped = 0;
         }
+      }
+    }
+
+    // Filter by severity if specified. Last of the filters, so the count of
+    // findings hidden by the lowering above is only of those asked for.
+    if (options.severity) {
+      const wanted = severityFilter(options.severity);
+      const hiddenNow = (f: { severity?: string; original_severity?: string }): boolean =>
+        f.original_severity !== undefined && wanted(f.original_severity) && !wanted(f.severity ?? '');
+      let hidden = 0;
+      for (const result of results) {
+        hidden += result.vulnerabilities.filter(hiddenNow).length;
+        result.vulnerabilities = result.vulnerabilities.filter(v => wanted(v.severity));
+      }
+      if (crossFileData) {
+        hidden += crossFileData.taintPaths.filter(hiddenNow).length;
+        crossFileData.taintPaths = crossFileData.taintPaths.filter(p => wanted(pathSeverity(p)));
+        crossFileData.loweredHidden = hidden;
+      }
+      if (hidden > 0 && !options.quiet) {
+        console.error(colors.dim(`${hidden} finding(s) in tests, helper scripts and development settings are shown as low and left out by --severity ${options.severity}; --single-list includes them`));
       }
     }
 
@@ -2798,6 +2802,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       quiet: options.quiet === true || options.q === true,
       verbose: options.verbose === true || options.v === true,
       excludeTests: options['exclude-tests'] === true,
+      singleList: options['single-list'] === true,
       excludeCwe: (options['exclude-cwe']) as string | undefined,
       profile: parseProfile(options.profile ?? options.p),
       disablePass: (options['disable-pass']) as string | undefined,
