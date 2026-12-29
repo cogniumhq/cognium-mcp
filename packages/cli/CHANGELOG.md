@@ -10,6 +10,26 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Fixed
+
+- `scan --exclude-tests` leaves out three more kinds of test file: `.test` and
+  `.spec` files with the endings `.mjs`, `.cjs`, `.mts` and `.cts`; Rust
+  `tests.rs`; and C# files in a folder whose name ends in `Tests` without a dot
+  before it (`LinqTests/Bugs/Regression.cs`). (cogniumhq/cognium-dev#1992)
+- `scan --exclude-tests` on a directory looks only at the path below that
+  directory. A checkout in `/work/tests/app` was left out as a whole. This also
+  means that `scan tests --exclude-tests` now scans the folder it is given.
+- A scan gives the same findings on a busy and on an idle machine: the
+  cross-file phase has no time limit unless `--cross-file-budget-ms` sets one.
+  The default was 5 minutes, and a scan that passed it returned part of the
+  findings. A very large project can now take longer. The re-check of a
+  `--changed` or `--baseline` run and the analysis for module commands have no
+  limit either.
+  (cogniumhq/cognium-dev#1993)
+- `scan --fail-on-partial` also exits 3 when a limit cut the scan short: the
+  cross-file budget or the project size ceiling. A JSON or SARIF scan cut by
+  either one now says so on stderr too.
+
 ## [5.3.2] - 2026-12-27
 
 Tested against `circle-ir` **4.32.0**, `@cognium/mcp-server` **1.2.2** and

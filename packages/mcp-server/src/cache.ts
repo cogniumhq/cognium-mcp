@@ -63,7 +63,7 @@ function optionsKey(opts: ProjectScanOptions): string {
   const parts = [
     `lang=${opts.language ?? '*'}`,
     `disabled=${(opts.disabledPasses ?? []).slice().sort().join(',')}`,
-    `budget=${opts.crossFileBudgetMs ?? 'default'}`,
+    `budget=${opts.crossFileBudgetMs ?? 0}`,
   ];
   return parts.join('|');
 }
@@ -126,7 +126,9 @@ export class ProjectCache {
       files.map(f => ({ code: f.code, filePath: f.filePath, language: f.language })),
       {
         ...(opts.disabledPasses ? { disabledPasses: opts.disabledPasses } : {}),
-        ...(opts.crossFileBudgetMs !== undefined ? { crossFileBudgetMs: opts.crossFileBudgetMs } : {}),
+        // No limit unless asked for, as in the CLI: a time limit makes the same
+        // scan report less on a busy machine (cogniumhq/cognium-dev#1993).
+        crossFileBudgetMs: opts.crossFileBudgetMs ?? 0,
         ...(resources.size > 0 ? { resources } : {}),
       },
     );

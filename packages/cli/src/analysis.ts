@@ -32,7 +32,7 @@ export type ProjectAnalyzer = (
  * analyses ran and how many calls reused one, so a module (and the tests)
  * can show it did not parse again.
  */
-export function makeAnalysis(analyze: ProjectAnalyzer = (inputs) => analyzeProject(inputs)): CommandAnalysis {
+export function makeAnalysis(analyze: ProjectAnalyzer = (inputs) => analyzeProject(inputs, { crossFileBudgetMs: 0 })): CommandAnalysis {
   const memo = new Map<string, Promise<unknown>>();
   let computed = 0;
   let reused = 0;
