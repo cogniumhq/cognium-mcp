@@ -19,6 +19,14 @@ and the `cognium-ai` command line.
 - `scan --exclude-tests` on a directory looks only at the path below that
   directory. A checkout in `/work/tests/app` was left out as a whole. This also
   means that `scan tests --exclude-tests` now scans the folder it is given.
+- `scan` gives the same findings on a busy and on an idle machine: the
+  cross-file phase has no time limit unless `--cross-file-budget-ms` sets one.
+  The default was 5 minutes, and a scan that passed it returned part of the
+  findings. A very large project can now take longer.
+  (cogniumhq/cognium-dev#1993)
+- `scan --fail-on-partial` also exits 3 when a limit cut the scan short: the
+  cross-file budget or the project size ceiling. A JSON or SARIF scan cut by
+  the cross-file budget now says so on stderr too.
 
 ## [5.3.2] - 2026-12-27
 

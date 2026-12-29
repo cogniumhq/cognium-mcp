@@ -41,11 +41,13 @@ import {
 } from '@cognium/project-profile-detect';
 import {
   formatResults, formatJSON, formatSARIF,
+  executionSuccessful,
   scanNotifications,
   SINK_SEVERITY,
   flowVulnerability, passFindingVulnerability, termSafe, unsupportedFilesText, unsupportedFileTotal,
   type ScanResult, type CrossFileData, type ProjectProfileSummary,
   anyPartial,
+  CROSS_FILE_BUDGET_MESSAGE,
 } from './formatters.js';
 import { spinnerFileLabel } from './utils/term-safe.js';
 import { version } from './version.js';
@@ -428,8 +430,8 @@ interface ScanOptions {
   disablePass?: string;
   /**
    * Wall-time budget (ms) for the entire cross-file phase. Forwarded to
-   * circle-ir `AnalyzerOptions.crossFileBudgetMs`. Default: library default
-   * (300_000 / 5 min). 0 = unlimited. On exceed: partial taint paths kept,
+   * circle-ir `AnalyzerOptions.crossFileBudgetMs`. Default: 0 = unlimited
+   * (cogniumhq/cognium-dev#1993). On exceed: partial taint paths kept,
    * `cross_file_budget_exceeded: true` surfaced on the result, remaining
    * cross-file phases skipped. See circle-ir 3.89.0 CHANGELOG.
    */
@@ -1132,8 +1134,8 @@ async function scanProject(
     passOptions: analyzeOpts?.passOptions,
     disabledPasses: analyzeOpts?.disabledPasses,
     // 3.89.2 (cli): surface the circle-ir cross-file budget via CLI flag /
-    // env. Omitted → library default (300_000 ms / 5 min) applies. 0 →
-    // unlimited (legacy pre-3.89.0 behaviour).
+    // env. Omitted → 0 = unlimited, set by the caller, so that the
+    // findings do not depend on how busy the machine is.
     ...(crossFileBudgetMs !== undefined ? { crossFileBudgetMs } : {}),
     // 3.106.0 (#169): per-file project-profile map (from detector or forced).
     ...(analyzeOpts?.projectProfile !== undefined ? { projectProfile: analyzeOpts.projectProfile } : {}),
@@ -1829,6 +1831,12 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
       }
     }
 
+    // The text report prints this itself; a JSON or SARIF report, or one written
+    // to a file, is easy to take for a complete one.
+    if (crossFileData?.budgetExceeded && (options.format !== 'text' || options.output)) {
+      console.error(colors.yellow(`⚠ ${CROSS_FILE_BUDGET_MESSAGE}`));
+    }
+
     if (shouldOutput) {
       // Output results
       let output: string;
@@ -1884,9 +1892,10 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
 
     // Exit code (cognium 5 contract §4.2): 1 for security findings at or
     // above --severity; else 3 when --fail-on-partial and a file was not
-    // analysed whole; else 0 (quality-only or clean).
+    // analysed whole or a limit cut the analysis short; else 0 (quality-only
+    // or clean).
     if (securityCount > 0) await exitAfterFlush(1);
-    else if (options.failOnPartial && anyPartial(results)) await exitAfterFlush(3);
+    else if (options.failOnPartial && (anyPartial(results) || !executionSuccessful(notices))) await exitAfterFlush(3);
     else await exitAfterFlush(0);
 
   } catch (error) {
@@ -2260,9 +2269,8 @@ function parseProjectProfileArg(raw: unknown): ProjectProfile | undefined {
 
 /**
  * Parse the --cross-file-budget-ms flag value. Accepts a non-negative integer
- * (0 = unlimited). Returns undefined when the flag is absent → library default
- * (300_000 ms / 5 min) applies. Invalid input → warning on stderr + undefined
- * (library default).
+ * (0 = unlimited). Returns undefined when the flag is absent → no limit.
+ * Invalid input → warning on stderr + undefined (no limit).
  */
 function parseCrossFileBudgetMs(raw: unknown): number | undefined {
   if (raw === undefined || raw === true || raw === '') return undefined;
@@ -2790,7 +2798,9 @@ export async function runCommand(command: string | undefined, args: string[], op
       excludeCwe: (options['exclude-cwe']) as string | undefined,
       profile: parseProfile(options.profile ?? options.p),
       disablePass: (options['disable-pass']) as string | undefined,
-      crossFileBudgetMs: parseCrossFileBudgetMs(options['cross-file-budget-ms']),
+      // No limit unless asked for: a time limit makes the same scan report less
+      // on a busy machine (cogniumhq/cognium-dev#1993).
+      crossFileBudgetMs: parseCrossFileBudgetMs(options['cross-file-budget-ms']) ?? 0,
       maxProjectSourceChars: parseMaxProjectSourceChars(options['max-project-source-chars']),
       projectProfile: parseProjectProfileArg(options['project-profile']),
       noProjectProfile: options['no-project-profile'] === true,

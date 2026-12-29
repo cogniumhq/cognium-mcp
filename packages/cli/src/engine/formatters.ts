@@ -229,6 +229,9 @@ export function unsupportedFileTotal(byExtension: Readonly<Record<string, number
   return Object.values(byExtension ?? {}).reduce((sum, n) => sum + n, 0);
 }
 
+export const CROSS_FILE_BUDGET_MESSAGE =
+  'Cross-file budget exceeded — some cross-file taint paths may be missing. Raise it with --cross-file-budget-ms <n> (0 = unlimited).';
+
 /** Every notification for a scan, run-level conditions first, then per file in result order. */
 export function scanNotifications(results: ScanResult[], crossFileData?: CrossFileData): ScanNotification[] {
   const out: ScanNotification[] = [];
@@ -257,7 +260,7 @@ export function scanNotifications(results: ScanResult[], crossFileData?: CrossFi
     out.push({
       level: 'warning',
       reason: 'cross-file-budget',
-      message: 'Cross-file budget exceeded — some cross-file taint paths may be missing. Raise it with --cross-file-budget-ms <n> (0 = unlimited).',
+      message: CROSS_FILE_BUDGET_MESSAGE,
     });
   }
   // A design choice, not a failure: a note, and the run is still complete.
@@ -308,7 +311,7 @@ export interface CrossFileData {
   crossFileCalls: CrossFileCall[];
   /**
    * Set when the analyzer's cross-file budget (`crossFileBudgetMs`,
-   * default 300_000ms) was exceeded mid-phase in 3.89.0+ (#141). When
+   * default: no limit) was exceeded mid-phase in 3.89.0+ (#141). When
    * `true`, `taintPaths` may be incomplete — formatters surface a warning
    * line in text output and a JSON field so downstream tooling can detect
    * partial results.
@@ -942,7 +945,7 @@ export function formatResults(
       '⚠ Cross-file budget exceeded — some cross-file taint paths may be missing.',
     ));
     lines.push(colors.yellow(
-      '  Raise the limit with --cross-file-budget-ms <n> (default 300000, 0 = unlimited).',
+      '  Raise the limit with --cross-file-budget-ms <n> (default 0 = unlimited).',
     ));
   }
 
@@ -1298,7 +1301,7 @@ export function fileStatusOf(r: ScanResult): FileStatus {
   return { path: r.file, status: 'whole' };
 }
 
-/** True when any file was not analysed whole (drives exit 3 under --fail-on-partial). */
+/** True when any file was not analysed whole (with `executionSuccessful`, drives exit 3 under --fail-on-partial). */
 export function anyPartial(results: ScanResult[]): boolean {
   return results.some(r => fileStatusOf(r).status !== 'whole');
 }
