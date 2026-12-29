@@ -239,8 +239,8 @@ SCAN OPTIONS:
                                A project large enough to exhaust the V8 heap would
                                otherwise abort the process with no results at all.
                                On exceed: remaining files skipped, results kept for
-                               the analysed subset, project_size_budget_exceeded
-                               surfaced in output (text warning / JSON field).
+                               the analysed subset, a warning in the output, and
+                               coverage.complete false in JSON.
 
 METRICS OPTIONS:
   -l, --language <lang>      Analyze only files for language (bash|csharp|go|html|java|javascript|typescript|python|rust)

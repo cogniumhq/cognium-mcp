@@ -34,6 +34,7 @@ import { disabledPassesError, unknownDisabledPasses } from './disabled-passes.js
 import {
   truncateArray, truncateString, MAX_FINDINGS, MAX_TAINT_PATHS, MAX_STRING_LEN,
 } from '../util/serialize.js';
+import { coverageOf } from '../util/coverage.js';
 
 export const scanInputShape = {
   path: z.string().describe('Absolute path to a file or directory to scan.'),
@@ -230,6 +231,7 @@ export function makeScanHandler(ctx: ToolContext) {
       cacheHit,
       analysisMs,
       crossFileBudgetExceeded: analysis.cross_file_budget_exceeded === true,
+      coverage: coverageOf(analysis, fileCount),
       summary,
       findings: findingsSlice,
       findingsTruncated: fTrunc,

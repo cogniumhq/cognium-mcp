@@ -6,6 +6,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `scan`, `taint_paths` and `attack_surface_summary` answers have a `coverage`
+  object: `complete`, `filesFound`, `filesAnalysed`, `reasons` and `notAnalysed`.
+  A file that failed or timed out was left out without a word.
+
 ### Fixed
 
 - A project scan gives the same findings on a busy and on an idle machine: the

@@ -1244,6 +1244,7 @@ async function scanProject(
       // covers only part of the project.
       projectSizeBudgetExceeded: readTruncated || projectResult.project_size_budget_exceeded === true,
       filesAnalysed: projectResult.files.length,
+      filesRead: filesWithCode.length,
       filesTotal: files.length,
       entryPathDropped: projectResult.entry_path_dropped ?? 0,
     },
@@ -1682,14 +1683,17 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
       const analysed = crossFileData?.projectSizeBudgetExceeded
         ? (crossFileData.filesAnalysed ?? files.length)
         : files.length;
-      const line = analysed === files.length
-        ? `Scanned ${files.length} file(s)`
-        : `Scanned ${analysed} of ${files.length} file(s) — stopped at the project size ceiling`;
+      const sizeLimit = crossFileData?.projectSizeBudgetExceeded === true;
+      const line = sizeLimit
+        ? `Partial scan: ${analysed} of ${files.length} file(s) scanned — stopped at the project size ceiling`
+        : `Scanned ${files.length} file(s)`;
       const problems = [
+        crossFileData?.budgetExceeded ? 'cross-file budget exceeded' : '',
         notAnalysed > 0 ? `${notAnalysed} not analysed` : '',
         partlyParsed > 0 ? `${partlyParsed} with syntax errors` : '',
       ].filter(Boolean).join(', ');
       if (problems) spin.warn(`${line} (${problems})`);
+      else if (sizeLimit) spin.warn(line);
       else spin.succeed(line);
     }
 

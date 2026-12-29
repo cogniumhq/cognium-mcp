@@ -20,6 +20,8 @@ const obj = z.looseObject({});
 const objs = z.array(obj);
 const counts = z.record(z.string(), z.number());
 const provenance = z.string();
+/** How much of the project the answer covers (`util/coverage.ts`). */
+const coverage = z.looseObject({ complete: z.boolean(), filesFound: z.number(), filesAnalysed: z.number(), reasons: z.array(z.string()) });
 
 export const scanOutputShape = {
   projectRoot: z.string(),
@@ -28,6 +30,7 @@ export const scanOutputShape = {
   cacheHit: z.boolean(),
   analysisMs: z.number(),
   crossFileBudgetExceeded: z.boolean(),
+  coverage,
   summary: obj,
   findings: objs,
   findingsTruncated: z.boolean(),
@@ -51,6 +54,7 @@ export const taintPathsOutputShape = {
   cacheHit: z.boolean(),
   analysisMs: z.number(),
   crossFileBudgetExceeded: z.boolean(),
+  coverage,
   totalMatching: z.number(),
   truncated: z.boolean(),
   paths: objs,
@@ -111,6 +115,7 @@ export const describeSourceOutputShape = {
 export const attackSurfaceSummaryOutputShape = {
   projectRoot: z.string(),
   cacheHit: z.boolean(),
+  coverage,
   totals: obj,
   entryPoints: obj,
   sinks: obj,
