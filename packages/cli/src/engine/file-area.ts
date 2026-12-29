@@ -5,8 +5,9 @@
  * a real finding shown as low is worse than a wrong one shown as high.
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { extname, join, relative, sep } from 'node:path';
+import { basename, extname, join, relative, sep } from 'node:path';
 import type { TaintPath } from 'circle-ir';
+import { helperScripts } from './helper-scripts.js';
 import { SINK_SEVERITY, type CrossFileData, type ScanResult } from './formatters.js';
 
 export type FileArea = 'test' | 'helper-script' | 'dev-settings';
@@ -24,24 +25,38 @@ export function pathSeverity(p: TaintPath & PathArea): string {
 }
 
 /** Folders that hold tests wherever they stand. */
-const TEST_FOLDERS = new Set(['test', 'tests', '__tests__', '__mocks__', 'testdata', 'e2e', 'cypress']);
-/** Folders that hold tests at the root of the project or of a package in it. */
-const ROOT_TEST_FOLDERS = new Set(['spec', 'specs', 'integration-tests', 'integration_tests']);
+const TEST_FOLDERS = new Set(['__tests__', '__mocks__', 'testdata']);
+/** So do these, except where a folder is part of an address: `app/api/test/route.ts` serves `/api/test`. */
+const TEST_OR_ADDRESS = new Set(['test', 'tests']);
+/** Folders that hold tests at the root of the project or of a package in it. Inside the code, `e2e` is also end-to-end encryption. */
+const ROOT_TEST_FOLDERS = new Set(['spec', 'specs', 'integration-tests', 'integration_tests', 'e2e', 'cypress']);
+/** Folders whose files are addresses, by framework: Next.js, Nuxt, SvelteKit, Astro, Remix. */
+const ADDRESS_FOLDERS = new Set(['pages', 'routes', 'api']);
+const PAGE_FILE = /\.(?:[cm]?[jt]sx?|vue|svelte|astro|php)$/;
+/** In the `app/` folder of Next.js only these files make an address. */
+const APP_ROUTER_FILE = /^(?:route|page|layout|template|default)\.[jt]sx?$/;
+/** Parts of an application by their framework's own naming, as in `src/modules/tests/tests.controller.ts`. */
+const APPLICATION_FILE = /\.(?:controller|resolver|gateway|service|module)\.[jt]s$/;
 const TEST_FILES = [
   /\.(?:test|spec|e2e)\.[cm]?[jt]sx?$/,
-  /^(?:test_.*|.*_tests?|conftest)\.py$/,
-  /_test\.(?:go|rs)$/,
-  /^tests\.rs$/,
+  /^conftest\.py$/,
+  /_test\.go$/,
   /_spec\.rb$/,
+];
+/** Named like a test, but `test_result.py` can be a model and `tests.rs` a page: the text decides. */
+const MAYBE_TESTS: Array<[RegExp, RegExp]> = [
+  [/^(?:test_.*|.*_tests?)\.py$/, /^[ \t]*(?:async\s+)?def\s+test|^[ \t]*class\s+\w*Test|\b(?:unittest|pytest)\b/m],
+  [/(?:_test|^tests)\.rs$/, /#\[(?:[\w:]+::)?test\b|#!?\[cfg\(test\)\]|\bproptest!|#\[rstest/],
 ];
 /** Named like a test class. Only counts outside `src/main`. */
 const TEST_CLASSES = /(?:[a-z0-9]Tests?\.(?:java|cs)|[a-z0-9]IT\.java)$/;
 const DEV_SETTINGS = [
   /(?:^|\/)(?:settings|config)\/(?:dev|develop|development|test|testing)\.[a-z]+$/,
   /(?:^|\/)settings_(?:dev|development|test)\.py$/,
-  /(?:^|\/)(?:dev-server|webpack\.dev)\.[cm]?[jt]s$/,
+  /(?:^|\/)webpack\.dev\.[cm]?[jt]s$/,
 ];
-const MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'go.mod', 'Cargo.toml', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json', 'Gemfile', 'requirements.txt', '.git'];
+const MANIFESTS = ['package.json', 'pyproject.toml', 'setup.py', 'setup.cfg', 'go.mod', 'Cargo.toml', 'pom.xml', 'build.gradle', 'build.gradle.kts', 'composer.json', 'Gemfile', 'requirements.txt'];
+const JVM_BUILDS = ['pom.xml', 'build.gradle', 'build.gradle.kts'];
 /** A `scripts/*.js` file that Node runs, as opposed to one a web page loads. */
 const RUNS_IN_NODE = /^#!.*\bnode\b|(?:\bfrom\s*|\bimport\s*|\brequire\(\s*)['"](?:node:[a-z_/]+|fs|fs\/promises|path|child_process|os)['"]/;
 const HELPER_ENDINGS = new Set(['.sh', '.bash', '.py']);
@@ -55,110 +70,85 @@ function read(path: string): string {
   }
 }
 
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 /** Sorts the files of the project in `root` into areas; undefined means product. */
 export class FileAreas {
-  private readonly packageRoots = new Map<string, boolean>();
-  private readonly shippedText = new Map<string, string>();
+  private readonly known = new Map<string, boolean>();
+  private helpers: Set<string> | undefined;
 
   constructor(private readonly root: string) {}
 
   of(file: string): FileArea | undefined {
     const rel = relative(this.root, file).split(sep).join('/');
     if (rel === '' || rel.startsWith('../')) return undefined;
+    if (this.isTest(rel)) return 'test';
+    if (/(?:^|\/)src\/main\//.test(rel)) return undefined;
+    if (DEV_SETTINGS.some(p => p.test(rel))) return 'dev-settings';
+    if (!this.mayBeHelper(rel)) return undefined;
+    this.helpers ??= helperScripts(this.root, { isCandidate: f => !this.isTest(f) && this.mayBeHelper(f), isTest: f => this.isTest(f) });
+    return this.helpers.has(rel) ? 'helper-script' : undefined;
+  }
+
+  private isTest(rel: string): boolean {
     const folders = rel.split('/');
     const name = folders.pop() as string;
     // Maven and Gradle: `src/main` is the product, whatever a package in it is called.
     const main = folders.findIndex((f, i) => f === 'src' && folders[i + 1] === 'main');
     const judged = main < 0 ? folders : folders.slice(0, main);
-    if (this.isTest(judged, name, main >= 0)) return 'test';
-    if (main >= 0) return undefined;
-    if (DEV_SETTINGS.some(p => p.test(rel))) return 'dev-settings';
-    return this.isHelperScript(folders, file, name) ? 'helper-script' : undefined;
+    if (judged.some((_, i) => this.isTestFolder(judged, i, name))) return true;
+    if (main >= 0) return false;
+    if (TEST_FILES.some(p => p.test(name)) || TEST_CLASSES.test(name)) return true;
+    const maybe = MAYBE_TESTS.find(([p]) => p.test(name));
+    return maybe !== undefined && maybe[1].test(read(join(this.root, rel)));
   }
 
-  private isTest(folders: readonly string[], name: string, inMain: boolean): boolean {
-    if (folders.some((f, i) =>
-      TEST_FOLDERS.has(f)
-      || /\.(?:Unit|Integration)?Tests?$/.test(f)
-      || (f === 'src' && /^(?:it|integrationTest|testFixtures|androidTest)$/.test(folders[i + 1] ?? ''))
-      || (ROOT_TEST_FOLDERS.has(f) && this.isPackageRoot(folders.slice(0, i))))) return true;
-    return !inMain && (TEST_FILES.some(p => p.test(name)) || TEST_CLASSES.test(name));
-  }
-
-  /** In `scripts/` beside a manifest, run by hand or by the build, and not shipped. */
-  private isHelperScript(folders: readonly string[], file: string, name: string): boolean {
-    const at = folders.findIndex((f, i) => (f === 'scripts' || f === 'script') && this.isPackageRoot(folders.slice(0, i)));
-    if (at < 0) return false;
-    const ending = extname(name);
-    if (!HELPER_ENDINGS.has(ending) && !(NODE_ENDINGS.has(ending) && RUNS_IN_NODE.test(read(file)))) return false;
-    const home = folders.slice(0, at);
-    return !this.isShipped(home, folders[at], [...folders.slice(at), name].join('/'))
-      && !(at > 0 && this.isShipped([], [...home, folders[at]].join('/'), [...folders, name].join('/')));
-  }
-
-  private isPackageRoot(folders: readonly string[]): boolean {
-    const dir = join(this.root, ...folders);
-    let known = this.packageRoots.get(dir);
-    if (known === undefined) {
-      known = MANIFESTS.some(m => existsSync(join(dir, m)));
-      this.packageRoots.set(dir, known);
+  private isTestFolder(folders: readonly string[], i: number, name: string): boolean {
+    const f = folders[i];
+    const above = folders.slice(0, i);
+    if (TEST_FOLDERS.has(f) || /\.(?:Unit|Integration)?Tests?$/.test(f)) return true;
+    if (ROOT_TEST_FOLDERS.has(f)) return this.has(above, MANIFESTS);
+    if (f === 'src') {
+      const kind = folders[i + 1] ?? '';
+      // `src/it` is also the Italian part of a site.
+      return /^(?:integrationTest|testFixtures|androidTest)$/.test(kind) || (kind === 'it' && this.has(above, JVM_BUILDS));
     }
+    if (!TEST_OR_ADDRESS.has(f)) return false;
+    if (above.length === 0 || this.has(above, MANIFESTS)) return true;
+    if (APPLICATION_FILE.test(name)) return false;
+    if (above.some(a => ADDRESS_FOLDERS.has(a)) && PAGE_FILE.test(name)) return false;
+    return !(above.includes('app') && this.servesAddresses(folders.slice(0, i + 1)));
+  }
+
+  /** A `route.ts` or `page.tsx` in or below the folder. */
+  private servesAddresses(folders: readonly string[]): boolean {
+    const dir = join(this.root, ...folders);
+    return this.remember(`address ${dir}`, () => {
+      try {
+        return readdirSync(dir, { recursive: true }).some(f => APP_ROUTER_FILE.test(basename(String(f))));
+      } catch {
+        return true;
+      }
+    });
+  }
+
+  /** In `scripts/` beside a manifest, and of a kind that runs on a machine rather than in a page. */
+  private mayBeHelper(rel: string): boolean {
+    const folders = rel.split('/');
+    const ending = extname(folders.pop() as string);
+    if (!HELPER_ENDINGS.has(ending) && !NODE_ENDINGS.has(ending)) return false;
+    if (!folders.some((f, i) => (f === 'scripts' || f === 'script') && this.has(folders.slice(0, i), MANIFESTS))) return false;
+    return HELPER_ENDINGS.has(ending) || RUNS_IN_NODE.test(read(join(this.root, rel)));
+  }
+
+  private has(folders: readonly string[], manifests: readonly string[]): boolean {
+    const dir = join(this.root, ...folders);
+    return this.remember(`${manifests.length} ${dir}`, () => manifests.some(m => existsSync(join(dir, m))));
+  }
+
+  private remember(key: string, find: () => boolean): boolean {
+    let known = this.known.get(key);
+    if (known === undefined) this.known.set(key, known = find());
     return known;
   }
-
-  /** Named by an image build or by the package's own list of what it installs. */
-  private isShipped(home: readonly string[], folder: string, path: string): boolean {
-    const dir = join(this.root, ...home);
-    let text = this.shippedText.get(dir);
-    if (text === undefined) {
-      text = shippedBy(dir);
-      this.shippedText.set(dir, text);
-    }
-    if (text === '') return false;
-    if (new RegExp(`(?<![\\w-])${escapeRegExp(path)}(?![\\w./-])`).test(text)) return true;
-    // Or a folder on the way to it: `COPY scripts/ /app/`, `"files": ["scripts"]`, `scripts/*.sh`.
-    let way = folder;
-    for (const step of ['', ...path.slice(folder.length + 1).split('/').slice(0, -1)]) {
-      if (step !== '') way = `${way}/${step}`;
-      const w = escapeRegExp(way);
-      if (new RegExp(`^\\s*(?:COPY|ADD)\\s(?:.*[\\s"'./])?${w}/?(?=[\\s"'])|["'](?:\\./)?${w}/?["']|(?<![\\w-])${w}/[\\w.-]*\\*`, 'im').test(text)) return true;
-    }
-    return false;
-  }
-}
-
-/** What says which files of `dir` go to users, into an image or run where it is installed. */
-function shippedBy(dir: string): string {
-  const parts = [read(join(dir, 'setup.py')), read(join(dir, 'setup.cfg')), read(join(dir, 'pyproject.toml'))];
-  try {
-    const pkg = JSON.parse(read(join(dir, 'package.json')) || '{}') as Record<string, unknown>;
-    const run = (pkg.scripts ?? {}) as Record<string, unknown>;
-    parts.push(JSON.stringify([pkg.bin, pkg.main, pkg.exports, pkg.files, run.start, run.preinstall, run.install, run.postinstall]));
-  } catch { /* not a readable manifest: it names nothing */ }
-  const isImage = (n: string): boolean => /(?:^|[.-])(?:Docker|Container)file(?:[.-]|$)/i.test(n);
-  const images = (folder: string, deeper: boolean): void => {
-    let entries;
-    try {
-      entries = readdirSync(folder, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      if (e.isFile() && (isImage(e.name) || e.name === 'Procfile')) parts.push(imageSteps(read(join(folder, e.name))));
-      else if (deeper && e.isDirectory() && !e.name.startsWith('.') && e.name !== 'node_modules') images(join(folder, e.name), false);
-    }
-  };
-  images(dir, true);
-  return parts.filter(Boolean).join('\n');
-}
-
-/** Without comment lines, which run nothing. */
-function imageSteps(text: string): string {
-  return text.split('\n').filter(l => !l.trimStart().startsWith('#')).join('\n');
 }
 
 /** A password or key is as real in a test as anywhere: it keeps its severity. */

@@ -1258,7 +1258,7 @@ function generateSarifResults(results: ScanResult[], crossFileData?: CrossFileDa
     for (const vuln of result.vulnerabilities) {
       sarifResults.push({
         ruleId: ruleIdOf(vuln.type),
-        level: vuln.severity === 'critical' || vuln.severity === 'high' ? 'error' : vuln.area ? 'note' : 'warning',
+        level: vuln.severity === 'critical' || vuln.severity === 'high' ? 'error' : vuln.area && vuln.severity === 'low' ? 'note' : 'warning',
         message: { text: vuln.message },
         locations: [physicalLocation(result.file, vuln.line)],
         ...(vuln.source

@@ -39,7 +39,7 @@ Optional, from the `circle-ir-ai` module (PolyForm-NC, `npm i -g circle-ir-ai`):
 
 ## Tests and helper scripts
 
-`cognium scan` on a directory reports findings in tests, helper scripts (`scripts/` beside a package manifest, unless an image build or the package itself uses them) and development settings after the others, as `low`. Nothing is dropped: each keeps the severity of its rule as `original_severity`, and passwords and keys keep theirs. `--severity high` leaves the lowered ones out and says how many. `--single-list` reports them like the rest; `--exclude-tests` does not scan tests at all.
+`cognium scan` on a directory reports findings in tests, helper scripts (`scripts/` beside a package manifest, unless anything but documentation, CI, linters, a Makefile or tests names them) and development settings after the others, as `low`. Nothing is dropped: each keeps the severity of its rule as `original_severity`, and passwords and keys keep theirs. `--severity high` leaves the lowered ones out and says how many. `--single-list` reports them like the rest; `--exclude-tests` does not scan tests at all.
 
 ## Limits
 

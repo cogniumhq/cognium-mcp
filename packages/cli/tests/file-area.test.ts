@@ -25,8 +25,8 @@ afterAll(() => dirs.forEach(d => rmSync(d, { recursive: true, force: true })));
 describe('FileAreas', () => {
   it.each([
     'test/plugins/link.ts', 'app/tests/helpers.py', 'src/__tests__/a.ts', 'pkg/testdata/a.html', 'cypress/a.ts',
-    'src/test/java/a/B.java', 'src/it/java/a/B.java', 'src/integrationTest/java/a/B.java', 'App.Tests/Bar.cs', 'App.UnitTests/Bar.cs',
-    'src/a.test.ts', 'src/a.spec.mjs', 'app/test_views.py', 'app/views_test.py', 'conftest.py', 'pkg/a_test.go', 'src/a_test.rs', 'src/tests.rs',
+    'src/test/java/a/B.java', 'src/integrationTest/java/a/B.java', 'App.Tests/Bar.cs', 'App.UnitTests/Bar.cs',
+    'src/a.test.ts', 'src/a.spec.mjs', 'conftest.py', 'pkg/a_test.go',
     'a/FooTest.java', 'a/FooTests.cs', 'a/FooIT.java', 'spec/models/a.rb', 'app/a_spec.rb',
   ])('a test: %s', f => expect(areaOf(f)).toBe('test'));
 
@@ -36,7 +36,33 @@ describe('FileAreas', () => {
     'app/spec/openapi.py', 'src/attest/a.ts', 'src/settings/base.py', 'src/settings/local.py', 'src/config/index.ts', 'src/config/production.ts', 'src/dev/index.ts',
   ])('product: %s', f => expect(areaOf(f)).toBeUndefined());
 
-  it.each(['app/settings/dev.py', 'config/development.js', 'app/settings_dev.py', 'server/plugins/dev-server.ts', 'webpack.dev.js'])(
+  it('src/it holds tests only beside a Maven or Gradle build', () => {
+    expect(areaOf('src/it/java/a/B.java', { 'pom.xml': '' })).toBe('test');
+    expect(areaOf('src/it/contact.js')).toBeUndefined();
+  });
+
+  it.each([
+    ['a Next.js route', 'src/app/api/test/route.ts', {}],
+    ['a helper beside a Next.js route', 'src/app/api/test/lib/run.ts', { 'src/app/api/test/route.ts': '' }],
+    ['a Next.js page', 'app/test/[id]/page.tsx', {}],
+    ['an API page', 'pages/api/test/index.ts', {}],
+    ['a page of a package', 'apps/web/src/pages/tests/list.vue', { 'apps/web/package.json': '{}' }],
+    ['a SvelteKit route', 'src/routes/test/+server.ts', {}],
+    ['end-to-end encryption', 'src/e2e/keys.ts', {}],
+    ['a controller of an exam application', 'src/modules/tests/tests.controller.ts', {}],
+    ['a page of an exam application', 'src/handlers/tests.rs', {}],
+    ['a model', 'app/models/test_result.py', {}],
+    ['a command', 'src/commands/dev-server.ts', {}],
+  ])('product: %s', (_, f, others) => expect(areaOf(f, others as Record<string, string>, 'class Result: pass\n')).toBeUndefined());
+
+  it.each([
+    ['app/test_views.py', 'def test_a():\n    pass\n'], ['app/views_test.py', 'class ViewTest(TestCase):\n    pass\n'], ['app/test_a.py', 'import pytest\n'],
+    ['src/a_test.rs', '#[test]\nfn a() {}\n'], ['src/tests.rs', '#[tokio::test]\nasync fn a() {}\n'],
+    ['e2e/a.ts', ''], ['src/app/util/test/a.ts', ''], ['src/app/api/__tests__/a.ts', ''], ['src/app/api/test/a.test.ts', ''], ['test/pages/test/a.ts', ''], ['app/api/tests/helpers.py', ''],
+  ])('still a test: %s', (f, text) => expect(areaOf(f, {}, text)).toBe('test'));
+  it('e2e of a package', () => expect(areaOf('packages/a/e2e/a.ts', { 'packages/a/package.json': '{}' })).toBe('test'));
+
+  it.each(['app/settings/dev.py', 'config/development.js', 'app/settings_dev.py', 'webpack.dev.js'])(
     'development settings: %s', f => expect(areaOf(f)).toBe('dev-settings'));
 
   it.each([
@@ -66,7 +92,65 @@ describe('FileAreas', () => {
     ['of a package, copied from the root', 'packages/a/scripts/start.sh', { 'packages/a/package.json': '{}', Dockerfile: 'COPY packages/a/scripts /app/\n' }, ''],
   ])('product: %s', (_, f, others, text) => expect(areaOf(f, others as Record<string, string>, text)).toBeUndefined());
 
+  const NODE = "require('fs')";
+  const image = (text: string, name = 'Dockerfile') => ({ [name]: `FROM a\nCOPY . .\n${text}\n` });
+  const npm = (scripts: Record<string, string>) => ({ 'package.json': JSON.stringify({ scripts }) });
+  it.each<[string, string, Record<string, string | null>, string?]>([
+    ['started by compose', 'scripts/start.sh', { 'docker-compose.yml': 'services:\n  a:\n    command: ./scripts/start.sh\n' }],
+    ['mounted by compose with its folder', 'scripts/init.sh', { 'compose.yaml': 'services:\n  a:\n    volumes: [./scripts:/docker-entrypoint-initdb.d]\n' }],
+    ['a GitHub action', 'scripts/run.sh', { 'action.yml': 'runs:\n  steps:\n    - run: ${{ github.action_path }}/scripts/run.sh\n' }],
+    ['a serverless function', 'scripts/handler.py', { 'serverless.yml': 'functions:\n  a:\n    handler: scripts/handler.main\n' }],
+    ['run as a module', 'scripts/start.py', image('CMD python -m scripts.start')],
+    ['run as a module, in a list', 'scripts/start.py', image('CMD ["python","-m","scripts.start"]')],
+    ['the folder run as a module', 'scripts/__main__.py', image('CMD python -m scripts')],
+    ['run in its folder', 'scripts/start.py', image('WORKDIR /app/scripts\nCMD ["python","start.py"]')],
+    ['run after cd', 'scripts/start.sh', image('CMD cd scripts && ./start.sh')],
+    ['an image two folders down', 'scripts/start.sh', image('CMD scripts/start.sh', 'docker/prod/Dockerfile')],
+    ['an image in .docker', 'scripts/start.sh', image('CMD scripts/start.sh', '.docker/Dockerfile')],
+    ['copied over several lines', 'scripts/start.sh', image('COPY a.txt \\\n  scripts/ \\\n  /app/')],
+    ['npm start without the ending', 'scripts/server.js', npm({ start: 'node scripts/server' }), NODE],
+    ['npm start:prod', 'scripts/server.js', npm({ 'start:prod': 'node scripts/server.js' }), NODE],
+    ['npm prestart', 'scripts/server.js', npm({ prestart: 'node scripts/server.js' }), NODE],
+    ['npm start through another entry', 'scripts/server.js', npm({ start: 'npm run serve', serve: 'node scripts/server.js' }), NODE],
+    ['an entry the image runs', 'scripts/server.js', { ...npm({ serve: 'node scripts/server.js' }), ...image('CMD ["npm", "run", "serve"]') }, NODE],
+    ['published with a slash', 'scripts/get.js', { 'package.json': '{"files":["/scripts"]}' }, NODE],
+    ['imported by the product', 'scripts/util.js', { 'src/app.js': "import { run } from '../scripts/util.js';" }, NODE],
+    ['its folder imported by the product', 'scripts/util/index.js', { 'src/app.js': "import { run } from '../scripts/util';" }, NODE],
+    ['imported by the product in Python', 'scripts/util.py', { 'app/main.py': 'from scripts.util import run\n' }],
+    ['imported from its package', 'scripts/util.py', { 'app/main.py': 'from scripts import a, util\n' }],
+    ['started by the product', 'scripts/ping.sh', { 'app/main.py': 'subprocess.run(["scripts/ping.sh", h])\n' }],
+    ['started by a name put together', 'scripts/ping.sh', { 'src/app.ts': 'exec(`scripts/${name}.sh`)\n' }],
+    ['started from a joined path', 'scripts/ping.sh', { 'src/app.ts': "exec(join(root, 'scripts', name))\n" }],
+    ['embedded in a Go program', 'scripts/ping.sh', { 'main.go': '//go:embed scripts/ping.sh\nvar ping string\n' }],
+    ['named in one long line', 'scripts/ping.sh', { 'task.json': `{${'"a":1,'.repeat(3000)}"command":["scripts/ping.sh"]}` }],
+    ['served', 'scripts/web.py', { Procfile: 'web: gunicorn scripts.web:app\n' }],
+    ['a command of pyproject.toml', 'scripts/cli.py', { 'pyproject.toml': '[project.scripts]\nt = "scripts.cli:main"\n' }],
+    ['a command of setup.py', 'scripts/cli.py', { 'setup.py': "setup(entry_points={'console_scripts':['t=scripts.cli:main']})" }],
+    ['installed by make', 'scripts/start.sh', { Makefile: 'install:\n\tcp scripts/start.sh /usr/bin\n' }],
+    ['installed by CMake', 'scripts/start.sh', { 'CMakeLists.txt': 'install(PROGRAMS scripts/start.sh DESTINATION bin)\n' }],
+    ['started by code in a docs folder', 'scripts/start.sh', { 'src/docs/build.ts': "exec('scripts/start.sh')\n" }],
+    ['run by a script of the image', 'scripts/migrate.sh', { ...image('CMD scripts/start.sh'), 'scripts/start.sh': './migrate.sh\n' }],
+    ['required by a script of the image', 'scripts/lib/run.js', { ...image('CMD node scripts/start.js'), 'scripts/start.js': `${NODE}; require('./lib/run')` }, NODE],
+    ['imported by a script of the image', 'scripts/lib.py', { ...image('CMD python scripts/start.py'), 'scripts/start.py': 'from . import lib\n' }],
+    ['no package manifest', 'scripts/backup.sh', { 'package.json': null, '.git/HEAD': 'x' }],
+  ])('product: %s', (_, f, others, text = '') => {
+    const { 'package.json': manifest = '{}', ...rest } = others;
+    const root = project({ ...(manifest === null ? {} : { 'package.json': manifest }), ...(rest as Record<string, string>), [f]: text });
+    expect(new FileAreas(root).of(join(root, f))).toBeUndefined();
+  });
+
   it.each([
+    ['documentation names it', { 'README.md': 'Run scripts/run.sh\n', 'docs/a.html': '<code>scripts/run.sh</code>' }],
+    ['CI runs it', { '.github/workflows/a.yml': 'run: scripts/run.sh\n', '.gitlab-ci.yml': 'script: scripts/run.sh\n' }],
+    ['make runs it', { Makefile: 'lint:\n\tscripts/run.sh\n' }],
+    ['the image builds with an npm entry', { ...npm({ build: 'scripts/run.sh' }), Dockerfile: 'FROM a\nRUN npm run build\n' }],
+    ['npm start:dev runs it', npm({ 'start:dev': 'scripts/run.sh' })],
+    ['a linter leaves the folder out', { 'pyproject.toml': '[tool.ruff]\nexclude = ["scripts"]\n[tool.ruff.lint.per-file-ignores]\n"scripts/*" = ["E"]\n' }],
+    ['a comment in the product names it', { 'src/a.ts': '// Generated by scripts/run.sh\n', 'src/a.py': '# Generated by scripts/run.sh\n' }],
+    ['a test runs it', { 'test/a.ts': "exec('scripts/run.sh')\n" }],
+    ['another helper runs it', { 'scripts/all.sh': './run.sh\n' }],
+    ['the scripts folder of another package is shipped', { 'src/a.ts': "const dir = 'web/static/scripts/';\n" }],
+    ['the product reads the scripts of a manifest', { 'src/a.ts': "if (key === 'scripts') { a(); }\n" }],
     ['another script is in the image', { Dockerfile: 'COPY scripts/start.sh /app/\n' }],
     ['the whole project is in the image', { Dockerfile: 'COPY . .\n' }],
     ['only a comment names it', { Dockerfile: '# see scripts/run.sh\nFROM a\n' }],
@@ -154,6 +238,27 @@ describe('scan', () => {
     expect(result).toMatchObject({ level: 'note', properties: { area: 'test', severity: 'low', originalSeverity: 'critical' } });
     const rule = run.tool.driver.rules.find((r: { id: string }) => r.id === 'command_injection');
     expect(rule).toMatchObject({ defaultConfiguration: { level: 'error' }, properties: { 'security-severity': '9.0' } });
+  });
+
+  it('SARIF: a password of medium severity in a test stays a warning', () => {
+    const only = project({ 'package.json': '{}', 'test/db.sh': KEY });
+    const { results } = JSON.parse(cognium(['scan', only, '-f', 'sarif', '-q']).stdout).runs[0];
+    const kept = results.filter((r: { properties: Record<string, string> }) => r.properties.area && !r.properties.originalSeverity && r.properties.severity !== 'low');
+    expect(kept.length).toBeGreaterThan(0);
+    for (const r of kept) expect(r.level).toBe(r.properties.severity === 'medium' ? 'warning' : 'error');
+  });
+  it('a hole in a Next.js route, in src/e2e and in a script compose starts stays critical', () => {
+    const real = project({
+      'package.json': '{"type":"module"}', 'src/e2e/app.ts': HOLE, 'scripts/server.ts': HOLE,
+      'src/app/api/test/route.ts': "import { exec } from 'child_process';\nexport async function POST(req: Request) { const b = await req.json(); exec('ping ' + b.host); }\n",
+      'docker-compose.yml': 'services:\n  a:\n    command: node scripts/server.ts\n',
+    });
+    const r = cognium(['scan', real, '--severity', 'high', '-f', 'json']);
+    expect(r.code).toBe(1);
+    for (const f of ['src/e2e/app.ts', 'scripts/server.ts', 'src/app/api/test/route.ts']) {
+      const found = (JSON.parse(r.stdout) as Report).results.filter(x => relative(real, x.file) === f).flatMap(x => x.vulnerabilities);
+      expect(command(found), f).toMatchObject({ severity: 'critical' });
+    }
   });
 
   describe('a flow over two files', () => {

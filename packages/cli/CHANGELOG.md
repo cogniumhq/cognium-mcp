@@ -21,8 +21,10 @@ and the `cognium-ai` command line.
   settings after the others, and shows them as `low`.** No finding is dropped.
   Passwords and keys keep their severity, and so does a flow that starts in the
   product. A script counts as a helper when it is in `scripts/` or `script/`
-  beside a package manifest and neither an image build nor the package's own
-  manifest names it. A file given as the scan path is judged as before.
+  beside a package manifest and nothing in the project names it except
+  documentation, CI files, linters, a Makefile, tests, other helpers and the
+  `package.json` scripts that only developers run. Code in a `test/` folder that
+  is part of a web address (`app/api/test/route.ts`) is product. A file given as the scan path is judged as before.
   JSON and SARIF findings carry `area` (`test`, `helper-script` or
   `dev-settings`) and the severity of their rule (`original_severity`, in SARIF
   `originalSeverity`); the JSON `summary` counts them in `outsideProduct`.
