@@ -47,7 +47,6 @@ import {
   flowVulnerability, passFindingVulnerability, termSafe, unsupportedFilesText, unsupportedFileTotal,
   type ScanResult, type CrossFileData, type ProjectProfileSummary,
   anyPartial,
-  CROSS_FILE_BUDGET_MESSAGE,
 } from './formatters.js';
 import { spinnerFileLabel } from './utils/term-safe.js';
 import { version } from './version.js';
@@ -1833,8 +1832,12 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
 
     // The text report prints this itself; a JSON or SARIF report, or one written
     // to a file, is easy to take for a complete one.
-    if (crossFileData?.budgetExceeded && (options.format !== 'text' || options.output)) {
-      console.error(colors.yellow(`⚠ ${CROSS_FILE_BUDGET_MESSAGE}`));
+    if (options.format !== 'text' || options.output) {
+      for (const n of notices) {
+        if (!n.file && (n.reason === 'cross-file-budget' || n.reason === 'project-size-ceiling')) {
+          console.error(colors.yellow(`⚠ ${n.message}`));
+        }
+      }
     }
 
     if (shouldOutput) {

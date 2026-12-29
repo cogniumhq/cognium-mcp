@@ -229,9 +229,6 @@ export function unsupportedFileTotal(byExtension: Readonly<Record<string, number
   return Object.values(byExtension ?? {}).reduce((sum, n) => sum + n, 0);
 }
 
-export const CROSS_FILE_BUDGET_MESSAGE =
-  'Cross-file budget exceeded — some cross-file taint paths may be missing. Raise it with --cross-file-budget-ms <n> (0 = unlimited).';
-
 /** Every notification for a scan, run-level conditions first, then per file in result order. */
 export function scanNotifications(results: ScanResult[], crossFileData?: CrossFileData): ScanNotification[] {
   const out: ScanNotification[] = [];
@@ -260,7 +257,7 @@ export function scanNotifications(results: ScanResult[], crossFileData?: CrossFi
     out.push({
       level: 'warning',
       reason: 'cross-file-budget',
-      message: CROSS_FILE_BUDGET_MESSAGE,
+      message: 'Cross-file budget exceeded — some cross-file taint paths may be missing. Raise it with --cross-file-budget-ms <n> (0 = unlimited).',
     });
   }
   // A design choice, not a failure: a note, and the run is still complete.

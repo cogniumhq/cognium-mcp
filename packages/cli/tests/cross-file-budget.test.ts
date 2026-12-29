@@ -31,6 +31,28 @@ describe('--cross-file-budget-ms', () => {
     expect(lenient.code).toBe(0);
   });
 
+  it('says so on stderr for a SARIF report and for one written to a file', () => {
+    expect(scan('-f', 'sarif', '--cross-file-budget-ms', '1').stderr).toMatch(CUT);
+    expect(scan('--cross-file-budget-ms', '1', '-o', join(dir, 'report.txt')).stderr).toMatch(CUT);
+  });
+
+  it('findings still exit 1, and the size ceiling exits 3 with its reason', () => {
+    const small = mkdtempSync(join(tmpdir(), 'cognium-ceiling-'));
+    try {
+      const flags = ['-q', '--category', 'security', '-f', 'json', '--fail-on-partial'];
+      for (const n of ['a', 'b', 'c']) writeFileSync(join(small, `${n}.js`), `module.exports = function ${n}(x) { return x + 1; };\n`);
+      const ceiling = cognium(['scan', small, ...flags, '--max-project-source-chars', '60']);
+      expect(ceiling.stderr).toMatch(/Project size ceiling reached/);
+      expect(ceiling.code).toBe(3);
+      writeFileSync(join(small, 'd.js'), "const cp = require('child_process');\nmodule.exports = (req, res) => { cp.exec('ls ' + req.query.dir); };\n");
+      const found = cognium(['scan', small, ...flags, '--cross-file-budget-ms', '1']);
+      expect(JSON.parse(found.stdout).cross_file_budget_exceeded).toBe(true);
+      expect(found.code).toBe(1);
+    } finally {
+      rmSync(small, { recursive: true, force: true });
+    }
+  });
+
   it('there is no limit by default', () => {
     const r = scan('-f', 'json', '--fail-on-partial');
     expect(JSON.parse(r.stdout).cross_file_budget_exceeded).toBe(false);
