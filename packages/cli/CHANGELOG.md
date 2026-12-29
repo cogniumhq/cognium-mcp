@@ -10,6 +10,16 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Fixed
+
+- `scan --exclude-tests` leaves out three more kinds of test file: `.test` and
+  `.spec` files with the endings `.mjs`, `.cjs`, `.mts` and `.cts`; Rust
+  `tests.rs`; and C# files in a folder whose name ends in `Tests` without a dot
+  before it (`LinqTests/Bugs/Regression.cs`). (cogniumhq/cognium-dev#1992)
+- `scan --exclude-tests` on a directory looks only at the path below that
+  directory. A checkout in `/work/tests/app` was left out as a whole. This also
+  means that `scan tests --exclude-tests` now scans the folder it is given.
+
 ## [5.3.2] - 2026-12-27
 
 Tested against `circle-ir` **4.32.0**, `@cognium/mcp-server` **1.2.2** and
