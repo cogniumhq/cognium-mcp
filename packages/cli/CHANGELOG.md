@@ -17,7 +17,8 @@ and the `cognium-ai` command line.
   `tests.rs`; and C# files in a folder whose name ends in `Tests` without a dot
   before it (`LinqTests/Bugs/Regression.cs`). (cogniumhq/cognium-dev#1992)
 - `scan --exclude-tests` on a directory looks only at the path below that
-  directory. A checkout in `/work/tests/app` was left out as a whole.
+  directory. A checkout in `/work/tests/app` was left out as a whole. This also
+  means that `scan tests --exclude-tests` now scans the folder it is given.
 
 ## [5.3.2] - 2026-12-27
 

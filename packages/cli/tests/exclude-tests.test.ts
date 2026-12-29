@@ -45,6 +45,16 @@ describe('--exclude-tests', () => {
       rmSync(join(root, '..', `cognium-parent-${process.pid}`), { recursive: true, force: true });
     }
   });
+  // The CLI passes the scan path as `basePath` too, also when it is a file.
+  it.each([...TESTS])('a test file given as the scan path is left out: %s', async f => {
+    const path = join(root, f);
+    expect(await collectFiles(path, { excludeTests: true, basePath: path })).toEqual([]);
+    expect(await collectFiles(path, { excludeTests: false, basePath: path })).toEqual([path]);
+  });
+  it('a directory scan with the CLI\'s arguments leaves out the same files', async () => {
+    const files = await collectFiles(root, { excludeTests: true, basePath: root });
+    expect(files.map(f => relative(root, f).replace(/\\/g, '/')).sort()).toEqual([...PRODUCTION].sort());
+  });
   it('reads Windows separators', () => {
     expect(isTestFile('C:\\w\\LinqTests\\Bugs\\a.cs')).toBe(true);
     expect(isTestFile('C:\\w\\src\\tests.rs')).toBe(true);

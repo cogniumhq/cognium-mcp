@@ -374,10 +374,12 @@ const TEST_PATTERNS = [
 
 /**
  * True for a test file. With `root`, the directory being scanned, only the path
- * below it counts: a checkout in `/work/tests/app` is not all tests.
+ * below it counts: a checkout in `/work/tests/app` is not all tests. A file
+ * that is itself the scan path is judged by its whole path.
  */
 export function isTestFile(filePath: string, root?: string): boolean {
-  const path = root === undefined ? filePath : `/${relative(root, filePath)}`;
+  const below = root === undefined ? '' : relative(root, filePath);
+  const path = below === '' ? filePath : `/${below}`;
   return TEST_PATTERNS.some(pattern => pattern.test(path));
 }
 
