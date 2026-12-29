@@ -6,6 +6,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-29
+
+Tested against `circle-ir` **4.34.0** (pin moved from 4.32.0) and `circle-ir-ai`
+**4.65.0**. No tool, input or output schema changes. This is a new circle-ir
+**minor**: an optional tool module built against circle-ir 4.32 (`circle-ir-ai`
+4.62.0 to 4.64.0) is refused at load by this release; use `circle-ir-ai` 4.65.0
+or later on 4.34.
+circle-ir 4.33 and 4.34 change analysis results, so scan results can differ.
+JS/TS, Python and Go report more flows: values built in loops, arguments on a
+row below their call, a raw value beside a checked or sanitized one, and route
+handlers whose registration is not in the scan. Many false positives are gone:
+JSON answers read as pages, redirects inside the site, SQLAlchemy statements,
+`safe_join` paths, `nosql_injection` in projects that only use an SQL database,
+and secret-manager references or example values under a credential name in
+config files. A weak default password in a compose, dev or CI file is `low`
+instead of `high`. Scans of long, minified or one-line JS/TS files finish in
+seconds, and a file that starts with an empty line no longer hangs the scan.
+See the circle-ir changelog.
+
 ### Fixed
 
 - A project scan gives the same findings on a busy and on an idle machine: the
