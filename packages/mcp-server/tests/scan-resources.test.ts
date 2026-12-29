@@ -7,14 +7,25 @@
  * The Java case is the shape of OWASP BenchmarkJava's `hash` cases: the
  * algorithm is read from `benchmark.properties` at run time.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { ProjectCache } from '../src/cache.js';
 import type { ToolContext } from '../src/tools/types.js';
 import { makeScanHandler } from '../src/tools/scan.js';
-import { collectResources, indexResourceMtimes } from '../src/util/files.js';
+import { collectResources, indexMtimes, indexResourceMtimes, indexTreeMtimes } from '../src/util/files.js';
+
+/** Every directory the code under test lists, in order. */
+const reads = vi.hoisted((): string[] => []);
+vi.mock('fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('fs')>();
+  const readdirSync = ((...args: Parameters<typeof fs.readdirSync>) => {
+    reads.push(String(args[0]));
+    return fs.readdirSync(...args);
+  }) as typeof fs.readdirSync;
+  return { ...fs, readdirSync };
+});
 
 const HASHER = `package demo;
 
@@ -94,4 +105,57 @@ describe('scan forwards resource files (cognium-mcp#134)', () => {
     expect(collectResources(props).size).toBe(0);
     expect(collectResources(join(root, 'missing')).size).toBe(0);
   });
+});
+
+// A cache hit reads both indexes. Two walks made it about 46% slower on a
+// 2,234-file tree (cognium-mcp#137), so one walk has to give the same two sets.
+describe('one walk gives the source index and the resource index', () => {
+  beforeEach(() => {
+    writeFileSync(props, 'a=b\n', 'utf8');
+    writeFileSync(join(root, 'Info.plist'), '<plist/>', 'utf8');
+    for (const n of ['a.ts', 'b.ts', 'c.py']) writeFileSync(join(root, n), '\n', 'utf8');
+    mkdirSync(join(root, 'node_modules', 'x'), { recursive: true });
+    writeFileSync(join(root, 'node_modules', 'x', 'skip.properties'), 'a=b\n', 'utf8');
+    writeFileSync(join(root, 'big.properties'), 'x'.repeat(1_000_001), 'utf8');
+  });
+  const resources = () => [join(root, 'Info.plist'), props].sort();
+
+  it('finds what the separate walks find', () => {
+    const both = indexTreeMtimes(root);
+    expect(both.sources.size).toBe(4);
+    expect([...both.sources]).toEqual([...indexMtimes(root)]);
+    expect([...both.resources.keys()].sort()).toEqual([...collectResources(root).keys()].sort());
+    expect([...both.resources.keys()].sort()).toEqual(resources());
+  });
+
+  it('maxFiles limits source files, never resource files', () => {
+    for (const maxFiles of [0, 1, 2]) {
+      const both = indexTreeMtimes(root, { maxFiles });
+      expect(both.sources.size).toBe(maxFiles);
+      expect([...both.sources]).toEqual([...indexMtimes(root, { maxFiles })]);
+      expect([...both.resources.keys()].sort()).toEqual(resources());
+    }
+  });
+
+  it('a language filter leaves the resource files in', () => {
+    const both = indexTreeMtimes(root, { language: 'python' });
+    expect([...both.sources.keys()]).toEqual([join(root, 'c.py')]);
+    expect([...both.resources.keys()].sort()).toEqual(resources());
+  });
+
+  it('a file root or a missing root has no resource files', () => {
+    expect(indexTreeMtimes(join(root, 'a.ts')).sources.size).toBe(1);
+    expect(indexTreeMtimes(props)).toEqual({ sources: new Map(), resources: new Map() });
+    expect(indexTreeMtimes(join(root, 'missing'))).toEqual({ sources: new Map(), resources: new Map() });
+  });
+
+  it('a cache hit reads each directory once', async () => {
+    const cache = new ProjectCache(1);
+    await cache.getOrCompute(root, {});
+    reads.length = 0;
+    expect((await cache.getOrCompute(root, {})).cacheHit).toBe(true);
+    const mine = reads.filter((d) => d.startsWith(root));
+    expect(mine.length).toBeGreaterThan(0);
+    expect(mine.length).toBe(new Set(mine).size);
+  }, 60_000);
 });

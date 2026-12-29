@@ -6,6 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- A cached call no longer walks the project tree twice. Since 1.2.2 each call
+  listed the tree once for source files and again for `*.properties` and
+  `*.plist` files, which made cached calls about 46% slower on a tree of 2,234
+  source files. One walk now collects both. Answers and cache invalidation do
+  not change.
+
 ## [1.2.2] - 2026-12-27
 
 Tested against `circle-ir` **4.32.0** (pin moved from 4.30.2) and `circle-ir-ai`
