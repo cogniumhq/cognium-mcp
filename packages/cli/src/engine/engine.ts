@@ -357,18 +357,19 @@ const TEST_PATTERNS = [
   /[\/\\]__tests__[\/\\]/i,
   /[\/\\]spec[\/\\]/i,
   /[\/\\]__mocks__[\/\\]/i,
-  /\.test\.[jt]sx?$/i,
-  /\.spec\.[jt]sx?$/i,
+  /\.(?:test|spec)\.[cm]?[jt]sx?$/i,
   /Test\.java$/,
   /Tests\.java$/,
   /IT\.java$/,           // Integration tests
   /_test\.py$/,
   /_tests\.py$/,
   /test_.*\.py$/,
-  /_test\.rs$/,
+  /_tests?\.rs$/,
+  /[\/\\]tests\.rs$/,     // Rust: `mod tests;` in its own file
   /_test\.go$/,
   /Tests?\.cs$/,         // .NET: FooTest.cs / FooTests.cs
   /[\/\\][^\/\\]+\.(?:Unit|Integration)?Tests?[\/\\]/, // .NET test projects: MyApp.Tests/, MyApp.UnitTests/
+  /[\/\\][^\/\\]*Tests[\/\\](?:[^\/\\]+[\/\\])*[^\/\\]+\.cs$/, // .NET without the dot: LinqTests/Bugs/Bug_1.cs
 ];
 
 export function isTestFile(filePath: string): boolean {
