@@ -20,8 +20,11 @@ const obj = z.looseObject({});
 const objs = z.array(obj);
 const counts = z.record(z.string(), z.number());
 const provenance = z.string();
-/** How much of the project the answer covers (`util/coverage.ts`). */
-const coverage = z.looseObject({ complete: z.boolean(), filesFound: z.number(), filesAnalysed: z.number(), reasons: z.array(z.string()) });
+/**
+ * How much of the project the answer covers (`util/coverage.ts`). Always set, but declared
+ * optional: a new required field in a published schema is a breaking change.
+ */
+const coverage = z.looseObject({ complete: z.boolean(), filesFound: z.number(), filesAnalysed: z.number(), reasons: z.array(z.string()) }).optional();
 
 export const scanOutputShape = {
   projectRoot: z.string(),
