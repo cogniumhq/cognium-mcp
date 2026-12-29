@@ -37,6 +37,10 @@ Optional, from the `circle-ir-ai` module (PolyForm-NC, `npm i -g circle-ir-ai`):
 | 2 | usage or configuration error |
 | 3 | a file was not analysed whole, or a limit cut the scan short (only with `--fail-on-partial`) |
 
+## Partial scans
+
+A project larger than the size ceiling (about 7,000 characters per MB of Node heap; `--max-project-source-chars <n>`, 0 = unlimited) is read in part. The status line then starts with `⚠ Partial scan: 120 of 300 file(s) scanned`, and the JSON report says it in `coverage`: `complete`, `files_found`, `files_read`, `files_analysed` and `reasons`. Read `coverage.complete` before you take "no findings" for clean. `--fail-on-partial` exits 3 for such a scan, or 1 when it has findings.
+
 ## Tests and helper scripts
 
 `cognium scan` on a directory reports findings in tests, helper scripts (`scripts/` beside a package manifest, unless anything but documentation, CI, linters, a Makefile or tests names them) and development settings after the others, as `low`. Nothing is dropped: each keeps the severity of its rule as `original_severity`, and passwords and keys keep theirs. `--severity high` leaves the lowered ones out and says how many. `--single-list` reports them like the rest; `--exclude-tests` does not scan tests at all.

@@ -311,6 +311,46 @@ export function executionSuccessful(notifications: readonly ScanNotification[]):
   return !notifications.some(n => INCOMPLETE_REASONS.has(n.reason));
 }
 
+/** How much of the project a scan covered: the `coverage` object of the JSON report. */
+export interface ScanCoverage {
+  /** False when a file found was not analysed or a limit cut the scan short: no finding there proves nothing. */
+  complete: boolean;
+  files_found: number;
+  files_read: number;
+  files_analysed: number;
+  /** Why the scan is not complete; empty when it is. `files` counts the files not analysed for that reason. */
+  reasons: Array<{ reason: string; message: string; files?: number }>;
+}
+
+const COVERAGE_TEXT: Partial<Record<ScanNotification['reason'], string>> = {
+  'project-size-ceiling': 'The project is larger than the project size ceiling, so the remaining files were not read. Raise it with --max-project-source-chars <n> (0 = unlimited).',
+  'cross-file-budget': 'The cross-file time limit was reached, so some flows between files may be missing. Raise it with --cross-file-budget-ms <n> (0 = unlimited).',
+  'file-timeout': 'Files took longer than --file-timeout-ms and were left out.',
+  'analysis-error': 'Files could not be read or analysed.',
+};
+
+/** Coverage of a scan. `complete` follows the same rule as `executionSuccessful`. */
+export function scanCoverage(results: readonly ScanResult[], crossFileData?: CrossFileData): ScanCoverage {
+  const notifications = scanNotifications([...results], crossFileData);
+  const byReason = new Map<ScanNotification['reason'], number>();
+  for (const n of notifications) {
+    if (INCOMPLETE_REASONS.has(n.reason)) byReason.set(n.reason, (byReason.get(n.reason) ?? 0) + (n.file ? 1 : 0));
+  }
+  const found = crossFileData?.filesTotal ?? results.length;
+  const analysed = crossFileData?.filesAnalysed ?? results.filter(r => !r.error).length;
+  return {
+    complete: executionSuccessful(notifications),
+    files_found: found,
+    files_read: crossFileData?.filesRead ?? analysed,
+    files_analysed: analysed,
+    reasons: [...byReason].map(([reason, files]) => ({
+      reason,
+      message: COVERAGE_TEXT[reason] ?? reason,
+      ...(files > 0 ? { files } : {}),
+    })),
+  };
+}
+
 export interface CrossFileData {
   taintPaths: Array<TaintPath & PathArea>;
   crossFileCalls: CrossFileCall[];
@@ -332,6 +372,8 @@ export interface CrossFileData {
   projectSizeBudgetExceeded?: boolean;
   /** #424 — files actually analysed, when the ceiling truncated the scan. */
   filesAnalysed?: number;
+  /** Files whose text was read; fewer than `filesTotal` when the ceiling stopped the reading. */
+  filesRead?: number;
   /** #424 — files the scan was asked to cover. */
   filesTotal?: number;
   /**
@@ -1002,6 +1044,8 @@ export function formatJSON(
     schema: 'cognium-scan@1',
     version,
     timestamp: new Date().toISOString(),
+    // Before the findings, so a reader sees first whether the scan is whole.
+    coverage: scanCoverage(results, crossFileData),
     results: results.map(r => ({
       file: r.file,
       // Each finding names its rule (`rule_id`, the SARIF ruleId) and the

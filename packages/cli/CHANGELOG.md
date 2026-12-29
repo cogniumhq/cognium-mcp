@@ -12,6 +12,8 @@ and the `cognium-ai` command line.
 
 ### Added
 
+- The JSON report of `scan` has a `coverage` object: `complete`, `files_found`,
+  `files_read`, `files_analysed`, and `reasons` when the scan is not complete.
 - `scan --single-list` reports findings in tests, helper scripts and development
   settings like the others, as 5.3.2 does.
 
@@ -55,6 +57,9 @@ and the `cognium-ai` command line.
 - `scan --fail-on-partial` also exits 3 when a limit cut the scan short: the
   cross-file budget or the project size ceiling. A JSON or SARIF scan cut by
   either one now says so on stderr too.
+- A scan cut short by the project size ceiling or the cross-file budget no longer
+  ends its status line with a green tick. It shows a warning and, at the ceiling,
+  `Partial scan: 120 of 300 file(s) scanned`.
 
 ## [5.3.2] - 2026-12-27
 
