@@ -66,6 +66,20 @@ describe('scan --settings-files', () => {
     expect(cognium(['scan', join(root, 'big.yaml'), '--settings-files', '-q', '--fail-on-partial']).code).toBe(3);
   });
 
+  it('a big file circle-ir passes over does not make the scan incomplete', () => {
+    const dir = join(root, 'other');
+    mkdirSync(join(dir, 'k8s'), { recursive: true });
+    try {
+      writeFileSync(join(dir, 'main.py'), 'print("hello")\n');
+      writeFileSync(join(dir, 'k8s', 'big.yaml'), FILES['big.yaml']);
+      const { code, report } = scan(dir, '--settings-files', '--fail-on-partial');
+      expect(report.coverage.complete).toBe(true);
+      expect(code).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('still counts a file circle-ir passes over as not analysed', () => {
     const text = cognium(['scan', root, '--settings-files', '-v']).stdout;
     expect(text).toMatch(/1 file\(s\) skipped: no analyser[^\n]*\.yaml/);

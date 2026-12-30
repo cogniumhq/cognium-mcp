@@ -47,7 +47,7 @@ A project larger than the size ceiling (about 7,000 characters per MB of Node he
 
 ## Settings files
 
-`cognium scan --settings-files` also reads YAML, `.env` and build files. It reports passwords and keys written into them, unsafe session and cookie settings, and debug switches. A weak default in a compose or development file is `low`. Not checked yet: Kubernetes, Helm and CI folders, JSON files, private key files and proxy or container files. It is off by default; `*.properties` and `*.plist` are always read. `cognium scan .env --settings-files` reads one file.
+`cognium scan --settings-files` also reads YAML, `.env` and build files. It reports passwords and keys written into them, unsafe session and cookie settings, and debug switches. A weak default in a compose or development file is `low`. Not checked yet: Kubernetes, Helm and CI folders, JSON files, private key files and proxy or container files. It is off by default; `*.properties` and `*.plist` are always read. `cognium scan .env --settings-files` reads one file. The names count in the whole path: a project that itself lies under a folder such as `k8s`, `helm` or `tests` has its settings files passed over, `*.properties` included.
 
 Weak random numbers, weak cryptography and passwords in logs are part of a plain scan. `--category security` leaves them out; `--category security,hardening` keeps them.
 

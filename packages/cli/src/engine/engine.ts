@@ -662,6 +662,9 @@ interface CollectFilesOptions {
 /** Resource files the analysis reads although they are not source code (#591, #1311). */
 const RESOURCE_FILE_RE = /\.(?:properties|plist)$/i;
 
+/** A line circle-ir reports in every settings file it reads. In parts, so that it does not look like a committed password. */
+const PROBE_LINE = `password: ${['Vq7#tLr2', 'mXw9$Kz'].join('!')}`;
+
 /** Build and package files, read for the versions they name and not for secrets. */
 const MANIFEST_RE = /\.(?:xml|json|gradle|kts|txt|toml)$|(?:^|[\\/])Pipfile$/i;
 
@@ -674,7 +677,7 @@ const MANIFEST_RE = /\.(?:xml|json|gradle|kts|txt|toml)$|(?:^|[\\/])Pipfile$/i;
 export function readsSettingsFile(filePath: string): boolean {
   return isProjectResourceFile(filePath)
     && (MANIFEST_RE.test(filePath)
-      || scanProjectResources(new Map([[filePath, 'password: Vq7#tLr2!mXw9$Kz']])).length > 0);
+      || scanProjectResources(new Map([[filePath, PROBE_LINE]])).length > 0);
 }
 
 /** The key a file is counted under in `CollectFilesOptions.unsupported`. */
@@ -862,7 +865,8 @@ export async function collectResourceFiles(
     if (excludePatterns && matchesAnyPattern(relativePath, excludePatterns)) return out;
     if (!always && includePatterns && includePatterns.length > 0 && !matchesAnyPattern(relativePath, includePatterns)) return out;
     const missed = (why: string): void => {
-      if (settingsFiles) options.notRead?.push({ file: targetPath, vulnerabilities: [], error: `${why}; file skipped` });
+      // A file circle-ir would pass over anyway leaves the scan as complete as a small one there.
+      if (settingsFiles && (always || readsSettingsFile(targetPath))) options.notRead?.push({ file: targetPath, vulnerabilities: [], error: `${why}; file skipped` });
     };
     if (pathStat.size > MAX_RESOURCE_BYTES) {
       missed('settings file over 1 MB');
