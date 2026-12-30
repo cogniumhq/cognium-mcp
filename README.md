@@ -88,6 +88,11 @@ npm run check:pins
 
 Run the tests with `npm test`, which runs the `mcp-server` and `cli` workspace suites.
 
+- `npm test -w packages/cli` runs only the CLI's tests.
+- `npm test -w packages/mcp-server` runs only the server's tests.
+
+Both need `npm run build` first.
+
 Node.js 20.19 or newer. See [CONTRIBUTING.md](./CONTRIBUTING.md) and
 [RELEASING.md](./RELEASING.md).
 
