@@ -32,6 +32,7 @@ import {
   parseCargoDependencies, parseCargoLockDependencies, parseGoDependencies,
   toCycloneDx, toSpdx,
   licenseFromPackageJson, applyLicenses,
+  isProjectResourceFile, isDotResourceName, scanProjectResources, MAX_RESOURCE_BYTES,
   type Dependency, type SbomMetadata, type LicenseMap,
 } from 'circle-ir';
 import {
@@ -424,6 +425,8 @@ interface ScanOptions {
   excludeTests?: boolean;
   /** `--single-list`: tests and helper scripts reported like the product. */
   singleList?: boolean;
+  /** `--settings-files`: also hand YAML, `.env` and build files to circle-ir (see `collectResourceFiles`). */
+  settingsFiles?: boolean;
   excludeCwe?: string;
   /** Path to config file (default: cognium.config.json) */
   profile?: string;
@@ -652,10 +655,27 @@ interface CollectFilesOptions {
    * `*.plist`).
    */
   unsupported?: Map<string, number>;
+  /** `--settings-files`: a settings file the analysis reads is not counted in `unsupported`. */
+  settingsFiles?: boolean;
 }
 
 /** Resource files the analysis reads although they are not source code (#591, #1311). */
 const RESOURCE_FILE_RE = /\.(?:properties|plist)$/i;
+
+/** Build and package files, read for the versions they name and not for secrets. */
+const MANIFEST_RE = /\.(?:xml|json|gradle|kts|txt|toml)$|(?:^|[\\/])Pipfile$/i;
+
+/**
+ * Whether circle-ir looks into this settings file. It passes over some by name
+ * (examples, translations, `k8s/`, `helm/`) and does not say which, so a line
+ * it is sure to report is tried under the file's path. Without this, a file
+ * nobody looked into would count as scanned.
+ */
+export function readsSettingsFile(filePath: string): boolean {
+  return isProjectResourceFile(filePath)
+    && (MANIFEST_RE.test(filePath)
+      || scanProjectResources(new Map([[filePath, 'password: Vq7#tLr2!mXw9$Kz']])).length > 0);
+}
 
 /** The key a file is counted under in `CollectFilesOptions.unsupported`. */
 export function unsupportedExtensionKey(filePath: string): string {
@@ -744,7 +764,8 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
     if (fileMatchesLanguage(targetPath, language)) {
       // Apply include/exclude patterns
       if (patternsAllow()) files.push(targetPath);
-    } else if (options.unsupported && detectLanguage(targetPath) === null && !RESOURCE_FILE_RE.test(targetPath) && patternsAllow()) {
+    } else if (options.unsupported && detectLanguage(targetPath) === null && !RESOURCE_FILE_RE.test(targetPath)
+      && !(options.settingsFiles && readsSettingsFile(targetPath)) && patternsAllow()) {
       const ext = unsupportedExtensionKey(targetPath);
       options.unsupported.set(ext, (options.unsupported.get(ext) ?? 0) + 1);
     }
@@ -805,33 +826,62 @@ export async function collectFiles(targetPath: string, options: CollectFilesOpti
   return files;
 }
 
+interface CollectResourcesOptions {
+  excludeTests?: boolean;
+  excludePatterns?: string[];
+  basePath?: string;
+  /** `--settings-files`: collect every file circle-ir takes as a resource. */
+  settingsFiles?: boolean;
+  /** Config `include`; limits only the files `settingsFiles` adds. */
+  includePatterns?: string[];
+  /** Files that should have been read and were not. The walk appends; the caller reports them. */
+  notRead?: ScanResult[];
+}
+
 /**
  * #591: project resource files that analysis passes may read (`*.properties`),
- * and `*.plist` property lists, scanned for credentials (#1311). Collected from a directory scan with the same skip rules as `collectFiles`
- * (dot-directories, `SCAN_SKIPPED_DIRECTORIES`, `--exclude-tests`, config
- * `exclude`). Keys
- * are the file paths as found; a file over 1 MB is ignored.
+ * and `*.plist` property lists, scanned for credentials (#1311). With
+ * `settingsFiles`, every file circle-ir's `isProjectResourceFile` accepts:
+ * YAML, `.env` and build files too. Collected from a directory scan with the
+ * same skip rules as `collectFiles` (dot-directories,
+ * `SCAN_SKIPPED_DIRECTORIES`, `--exclude-tests`, config `exclude`). Keys are
+ * the file paths as found; a file over 1 MB is not read.
  */
 export async function collectResourceFiles(
   targetPath: string,
-  options: { excludeTests?: boolean; excludePatterns?: string[]; basePath?: string } = {},
+  options: CollectResourcesOptions = {},
 ): Promise<Map<string, string>> {
-  const { excludeTests = false, excludePatterns, basePath } = options;
+  const { excludeTests = false, excludePatterns, includePatterns, basePath, settingsFiles = false } = options;
   const out = new Map<string, string>();
   const pathStat = await stat(targetPath);
   if (pathStat.isFile()) {
-    if (!/\.(?:properties|plist)$/i.test(targetPath) || pathStat.size > 1_000_000) return out;
+    const always = RESOURCE_FILE_RE.test(targetPath);
+    if (!always && !(settingsFiles && isProjectResourceFile(targetPath))) return out;
     if (excludeTests && isTestFile(targetPath, basePath)) return out;
     const relativePath = basePath ? relative(basePath, targetPath) : targetPath;
     if (excludePatterns && matchesAnyPattern(relativePath, excludePatterns)) return out;
-    out.set(targetPath, readFileSync(targetPath, 'utf-8'));
+    if (!always && includePatterns && includePatterns.length > 0 && !matchesAnyPattern(relativePath, includePatterns)) return out;
+    const missed = (why: string): void => {
+      if (settingsFiles) options.notRead?.push({ file: targetPath, vulnerabilities: [], error: `${why}; file skipped` });
+    };
+    if (pathStat.size > MAX_RESOURCE_BYTES) {
+      missed('settings file over 1 MB');
+      return out;
+    }
+    try {
+      out.set(targetPath, readFileSync(targetPath, 'utf-8'));
+    } catch (e) {
+      if (!settingsFiles) throw e;
+      missed(`could not read the file (${(e as NodeJS.ErrnoException).code ?? String(e)})`);
+    }
     return out;
   }
   if (!pathStat.isDirectory()) return out;
   const entries = (await readdir(targetPath, { withFileTypes: true }))
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   for (const entry of entries) {
-    if (entry.name.startsWith('.') || (!entry.isFile() && isScanSkippedDirectory(entry.name))) continue;
+    const dotFile = settingsFiles && entry.isFile() && isDotResourceName(entry.name);
+    if ((entry.name.startsWith('.') && !dotFile) || (!entry.isFile() && isScanSkippedDirectory(entry.name))) continue;
     if (excludeTests && /^(test|tests|__tests__|spec|__mocks__)$/i.test(entry.name)) continue;
     const fullPath = join(targetPath, entry.name);
     const relativePath = basePath ? relative(basePath, fullPath) : fullPath;
@@ -1535,14 +1585,28 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
       basePath: absPath,
       skipped: skippedPaths,
       unsupported,
+      settingsFiles: options.settingsFiles,
     });
+    const notRead: ScanResult[] = [];
+    const collectResources = (): Promise<Map<string, string>> => collectResourceFiles(absPath, {
+      excludeTests: options.excludeTests,
+      excludePatterns: config?.exclude,
+      includePatterns: config?.include,
+      basePath: absPath,
+      settingsFiles: options.settingsFiles,
+      notRead,
+    });
+    const settings = options.settingsFiles ? await collectResources() : undefined;
+    // Settings files alone are something to scan; build files alone are not.
+    const settingsOnly = files.length === 0 && settings !== undefined
+      && (notRead.length > 0 || [...settings.keys()].some(f => !MANIFEST_RE.test(f) && readsSettingsFile(f)));
     for (const p of skippedPaths) {
       if (p.reason !== 'symlink inside the scan root') console.error(colors.yellow(`⚠ Not scanned: ${termSafe(relative(absPath, p.path) || p.path)} (${p.reason})`));
     }
     const unsupportedFiles = unsupportedCounts(unsupported);
     const unsupportedTotal = unsupportedFileTotal(unsupportedFiles);
 
-    if (files.length === 0) {
+    if (files.length === 0 && !settingsOnly) {
       if (spin) spin.warn('No supported files found');
       if (!options.quiet && unsupportedTotal > 0) {
         console.error(colors.dim(`${unsupportedTotal} file(s) skipped: no analyser for their type (${termSafe(unsupportedFilesText(unsupportedFiles))})`));
@@ -1626,15 +1690,12 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
     const watchdog = startFileWatchdog(options.fileTimeoutMs ?? 0);
     if (watchdog) analyzeOpts.watchdog = watchdog;
 
-    if (isDir) {
+    // A settings file named on the command line is read the way a directory's are.
+    if (isDir || settingsOnly) {
       if (spin) spin.text = `Running project analysis on ${files.length} file(s)...`;
-      analyzeOpts.resources = await collectResourceFiles(absPath, {
-        excludeTests: options.excludeTests,
-        excludePatterns: config?.exclude,
-        basePath: absPath,
-      });
+      analyzeOpts.resources = settings ?? await collectResources();
       const projectScan = await scanProject(files, options.language, analyzeOpts, options.crossFileBudgetMs, options.maxProjectSourceChars, options.threads);
-      results = projectScan.results;
+      results = [...projectScan.results, ...notRead];
       crossFileData = projectScan.crossFileData;
       if (skippedPaths.length > 0) crossFileData = { ...crossFileData, skippedPaths: skippedPaths.map(p => ({ path: relative(absPath, p.path) || p.path, reason: p.reason })) };
       if (unsupportedTotal > 0) crossFileData = { ...crossFileData, unsupportedFiles };
@@ -2807,6 +2868,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       verbose: options.verbose === true || options.v === true,
       excludeTests: options['exclude-tests'] === true,
       singleList: options['single-list'] === true,
+      settingsFiles: options['settings-files'] === true,
       excludeCwe: (options['exclude-cwe']) as string | undefined,
       profile: parseProfile(options.profile ?? options.p),
       disablePass: (options['disable-pass']) as string | undefined,

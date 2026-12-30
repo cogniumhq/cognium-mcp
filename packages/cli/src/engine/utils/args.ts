@@ -67,7 +67,7 @@ export const COMMAND_OPTIONS: Readonly<Record<string, readonly string[]>> = {
     'language', 'l', 'format', 'f', 'output', 'o', 'quiet', 'q', 'verbose', 'v',
     'threads', 'file-timeout-ms', 'severity', 'category', 'exclude-cwe', 'disable-pass',
     'exclude-tests', 'profile', 'p', 'project-profile', 'no-project-profile',
-    'project-profile-explain', 'cross-file-budget-ms', 'max-project-source-chars', 'fail-on-partial', 'allow-empty', 'include-speculative', 'single-list',
+    'project-profile-explain', 'cross-file-budget-ms', 'max-project-source-chars', 'fail-on-partial', 'allow-empty', 'include-speculative', 'single-list', 'settings-files',
   ],
   metrics: ['language', 'l', 'format', 'f', 'output', 'o', 'quiet', 'q', 'category', 'exclude-tests', 'profile', 'p'],
   sbom: ['format', 'f', 'output', 'o', 'name', 'prod-only', 'prod', 'deterministic', 'license-map', 'profile', 'p'],
@@ -206,6 +206,8 @@ SCAN OPTIONS:
   --exclude-tests            Exclude test files and directories
   --single-list              Report tests, helper scripts and development settings like
                                the product: one list, own severities
+  --settings-files           Also scan settings files (YAML, .env) for passwords, keys and
+                               unsafe settings, and read build files (pom.xml, ...)
   -p, --profile <file>       Load config from file [default: cognium.config.json]
   --project-profile <p>      Force project profile (shape/env). Disables auto-detection.
                                - shape: library|application|cli|server|plugin

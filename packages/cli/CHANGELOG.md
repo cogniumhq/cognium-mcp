@@ -10,6 +10,17 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+### Added
+
+- `scan --settings-files` also hands YAML files, `.env` files and build files
+  (`pom.xml`, `build.gradle`, `package.json`, …) to the engine. It reports
+  passwords and keys written into them, session and cookie settings and debug
+  switches, and uses the build files to drop findings a newer Spring version
+  rules out. Off by default: without it a scan reads `*.properties` and
+  `*.plist` only, as before. A settings file that is over 1 MB or cannot be read
+  is reported as not analysed. The engine passes over Kubernetes, Helm and CI
+  folders, examples and translations; `scan -v` counts those files as skipped.
+
 ## [5.4.0] - 2026-12-30
 
 Tested against `circle-ir` **4.34.0**, `@cognium/mcp-server` **1.3.0** and

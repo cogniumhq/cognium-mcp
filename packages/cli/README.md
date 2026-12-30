@@ -45,6 +45,12 @@ A project larger than the size ceiling (about 7,000 characters per MB of Node he
 
 `cognium scan` on a directory reports findings in tests, helper scripts (`scripts/` beside a package manifest, unless anything but documentation, CI, linters, a Makefile or tests names them) and development settings after the others, as `low`. Nothing is dropped: each keeps the severity of its rule as `original_severity`, and passwords and keys keep theirs. `--severity high` leaves the lowered ones out and says how many. `--single-list` reports them like the rest; `--exclude-tests` does not scan tests at all.
 
+## Settings files
+
+`cognium scan --settings-files` also reads YAML, `.env` and build files. It reports passwords and keys written into them, unsafe session and cookie settings, and debug switches. A weak default in a compose or development file is `low`. Not checked yet: Kubernetes, Helm and CI folders, JSON files, private key files and proxy or container files. It is off by default; `*.properties` and `*.plist` are always read. `cognium scan .env --settings-files` reads one file.
+
+Weak random numbers, weak cryptography and passwords in logs are part of a plain scan. `--category security` leaves them out; `--category security,hardening` keeps them.
+
 ## Limits
 
 - It is static analysis. It reads source code and does not run it, so it cannot see runtime configuration, deployed infrastructure, or flaws in business logic and authorization that leave no source-to-sink path.
