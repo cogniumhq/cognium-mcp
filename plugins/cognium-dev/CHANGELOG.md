@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.8] - 2026-12-30
+
+Claude Code manifest 0.2.8, Cursor manifest 0.1.8.
+
+### Changed
+
+- **The MCP server pin moved from `@cognium/mcp-server@1.2.2` to `@cognium/mcp-server@1.3.0`** in both MCP configs and `smithery.yaml`. 1.3.0 is tested against `circle-ir` 4.34.0. No tool or input schema changes; the answers of `scan`, `taint_paths` and `attack_surface_summary` gain a `coverage` object that says whether every file was analysed. Scan results can change: the engine finds more JS/TS, Java, Python and Go flows and drops many false positives. Cached calls are faster than in 1.2.2, and a project scan no longer depends on how busy the machine is. A tool module built on circle-ir 4.32 (`circle-ir-ai` 4.62.0 to 4.64.0) is refused at load; use `circle-ir-ai` 4.65.0 or later.
+
 ## [0.2.7] - 2026-12-27
 
 Claude Code manifest 0.2.7, Cursor manifest 0.1.7.
