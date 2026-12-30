@@ -54,6 +54,7 @@ export const BASE_SPECS: readonly Spec[] = [
       { flags: '--disable-pass <passes>', key: 'disable-pass', help: 'passes to turn off' },
       EXCLUDE_TESTS,
       { flags: '--single-list', key: 'single-list', help: 'report findings in tests, helper scripts and development settings like the others: one list, own severities. By default a directory scan lists them last, as low; passwords and keys keep their severity' },
+      { flags: '--settings-files', key: 'settings-files', help: 'also scan settings files (YAML, .env) for passwords, keys and unsafe settings, and read build files such as pom.xml. *.properties and *.plist are always read' },
       PROFILE,
       { flags: '--project-profile <p>', key: 'project-profile', help: 'force the project profile shape/env, e.g. library/production' },
       { flags: '--no-project-profile', key: 'no-project-profile', help: 'turn project-profile detection off' },
