@@ -1,10 +1,12 @@
 /** Spec §4: exit codes, per-file status, output shapes . */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import Ajv from 'ajv-draft-04';
+import { depCallsText, type DepCallsReport } from '../src/engine/graph-facts.js';
 import { cognium, FIX } from './helpers.js';
 
 const sarifSchema = JSON.parse(readFileSync(join(FIX, 'sarif-schema-2.1.0.json'), 'utf8'));
@@ -125,5 +127,92 @@ describe('cognium 5 additions', () => {
   it('passes, and list-passes as an alias', () => {
     expect(cognium(['passes']).code).toBe(0);
     expect(cognium(['list-passes', 'security']).stdout).toMatch(/SECURITY/);
+  });
+});
+
+describe("text from a project's own files is escaped in text output", () => {
+  const RAW = '\x1b[31m';
+  const SHOWN = '\\x1b[31m';
+  let dir: string;
+  const put = (name: string, text: string): void => {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  };
+  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'cognium-text-')); });
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+  const pom = (mark: string): string => `<project><modelVersion>4.0.0</modelVersion><groupId>com.acme${mark}</groupId>`
+    + `<artifactId>shop${mark}</artifactId><version>1.0${mark}</version></project>`;
+
+  it('scan --project-profile-explain: the coordinates', () => {
+    put('pom.xml', pom(RAW));
+    put('A.java', 'class A {}\n');
+    const r = cognium(['scan', '.', '--project-profile-explain'], {}, dir);
+    expect(r.stderr).toContain(`coords: com.acme${SHOWN}:shop${SHOWN}:1.0${SHOWN}\n`);
+    expect(r.stderr).not.toContain(RAW);
+    put('pom.xml', pom(''));
+    expect(cognium(['scan', '.', '--project-profile-explain'], {}, dir).stderr).toContain('coords: com.acme:shop:1.0\n');
+  });
+
+  it('scan: a suppression that matched nothing', () => {
+    put('a.ts', 'export const a = 1;\n');
+    put('cognium.config.json', JSON.stringify({ suppressions: [{ pass: `xss${RAW}`, file: `b${RAW}.ts` }, { pass: 'ssrf', file: 'c.ts', line: 3 }] }));
+    const r = cognium(['scan', '.'], {}, dir);
+    expect(r.stderr).toContain(`Suppression for xss${SHOWN} (b${SHOWN}.ts) matched no finding\n`);
+    expect(r.stderr).toContain('Suppression for ssrf (c.ts line 3) matched no finding\n');
+    expect(r.stderr).not.toContain(RAW);
+  });
+
+  it('scan and doctor: a config file that is not valid JSON', () => {
+    put('a.ts', 'export const a = 1;\n');
+    put('cognium.config.json', `{"a": ${RAW}}`);
+    const scan = cognium(['scan', '.'], {}, dir);
+    expect(scan.code).toBe(2);
+    expect(scan.stderr).toContain('Failed to parse cognium.config.json: ');
+    expect(scan.stderr).toContain('\\x1b');
+    expect(scan.stderr).not.toContain('\x1b');
+    const doctor = cognium(['doctor'], {}, dir);
+    expect(doctor.stdout).toMatch(/FAIL config: .*\\x1b/);
+    expect(doctor.stdout).not.toContain('\x1b');
+  });
+
+  it('deadcode and reach: declaration names, in text only', () => {
+    put('base/package.json', '{"name":"x"}');
+    put('base/a.ts', `export class A { "go${RAW}"() { return 1; } }\nexport class Plain { run() { return 1; } }\n`);
+    put('head/package.json', '{"name":"x"}');
+    put('head/z.ts', 'export const z = 1;\n');
+    const dead = cognium(['deadcode', 'base'], {}, dir);
+    expect(dead.stdout).toContain(`a:A.go${SHOWN} (method)`);
+    expect(dead.stdout).toContain('a:Plain.run (method)');
+    expect(dead.stdout).not.toContain(RAW);
+    const reach = cognium(['reach', 'head', '--base', 'base'], {}, dir);
+    expect(reach.stdout).toContain(`a:A.go${SHOWN} (method)`);
+    expect(reach.stdout).not.toContain(RAW);
+    const json = JSON.parse(cognium(['deadcode', 'base', '-f', 'json'], {}, dir).stdout) as { facts: Array<{ qualified_name: string }> };
+    expect(json.facts.map((f) => f.qualified_name)).toContain(`a:A.go${RAW}`);
+  });
+
+  it('depcalls: the receiver of a call', () => {
+    const site = { file: 'C.java', line: 3 };
+    const text = depCallsText({
+      artifact: 'org.x:y', packages: ['org.x'], packageSource: 'fallback', covered: false, uncovered: 1, unattributed: 1, partial: [],
+      calls: [{ site, receiver: `Y.of("${RAW}")`, methodName: 'go', tests: [] }],
+      unattributedSites: [{ site, receiver: `z("${RAW}")`, methodName: 'run' }],
+    } as unknown as DepCallsReport);
+    expect(text).toContain(`uncovered C.java:3  Y.of("${SHOWN}").go`);
+    expect(text).toContain(`unattributed C.java:3  z("${SHOWN}").run`);
+    expect(text).not.toContain(RAW);
+  });
+
+  it('deps: a matched advisory', () => {
+    put('app/pom.xml', '<project><modelVersion>4.0.0</modelVersion><groupId>x</groupId><artifactId>app</artifactId><version>1</version>'
+      + '<dependencies><dependency><groupId>com.example</groupId><artifactId>lib</artifactId><version>1.0.0</version></dependency></dependencies></project>');
+    put('app/.cognium/advisory/osv-maven/a.json', JSON.stringify({
+      id: `GHSA-test${RAW}`, modified: '2026-01-01T00:00:00Z',
+      affected: [{ package: { ecosystem: 'Maven', name: 'com.example:lib' }, ranges: [{ type: 'ECOSYSTEM', events: [{ introduced: '0' }, { fixed: '1.0.1' }] }] }],
+    }));
+    const r = cognium(['deps', 'app'], {}, dir);
+    expect(r.stdout).toContain(`  GHSA-test${SHOWN}  com.example:lib@1.0.0`);
+    expect(r.stdout).not.toContain(RAW);
   });
 });

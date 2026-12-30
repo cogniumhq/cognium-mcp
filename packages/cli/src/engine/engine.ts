@@ -155,7 +155,7 @@ export function reportStaleSuppressions(suppressions: Suppression[], matched: Se
       .filter(Boolean)
       .join(' ');
     console.error(colors.dim(
-      `Suppression for ${supp.pass}${where ? ` (${where})` : ''} matched no finding`,
+      termSafe(`Suppression for ${supp.pass}${where ? ` (${where})` : ''} matched no finding`),
     ));
   }
 }
@@ -217,7 +217,7 @@ export function loadConfig(profilePath?: string): CogniumConfig | null {
     // closed so the scan does not run with unintended defaults. Callers let
     // this propagate to the top-level handler, which exits non-zero.
     throw new Error(
-      `Failed to parse ${configPath}: ${err instanceof Error ? err.message : String(err)}. ` +
+      `Failed to parse ${configPath}: ${termSafe(err instanceof Error ? err.message : String(err))}. ` +
       'Fix the JSON or remove the file.',
       { cause: err },
     );
@@ -1439,7 +1439,7 @@ function printProfileExplain(
       out.push(`  ${colors.cyan(termSafe(rel || '.'))}  →  ${colors.bold(r.profile)}`);
       out.push(`     build: ${r.module.buildSystem}  (${termSafe(relative(scanRoot, r.module.buildFile))})`);
       if (r.module.artifactId) {
-        out.push(`     coords: ${r.module.groupId ?? '?'}:${r.module.artifactId}:${r.module.version ?? '?'}`);
+        out.push(`     coords: ${termSafe(`${r.module.groupId ?? '?'}:${r.module.artifactId}:${r.module.version ?? '?'}`)}`);
       }
       out.push(`     reasons: ${r.reasons.join(' → ')}`);
       out.push('');
