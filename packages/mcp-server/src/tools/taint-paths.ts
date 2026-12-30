@@ -8,6 +8,7 @@ import type { ToolContext, ToolResult } from './types.js';
 import { textResult, READ_ONLY_ANNOTATIONS } from './types.js';
 import { taintPathsOutputShape } from './output-shapes.js';
 import { truncateArray, truncateString, MAX_TAINT_PATHS } from '../util/serialize.js';
+import { coverageOf } from '../util/coverage.js';
 
 export const taintPathsInputShape = {
   project_root: z.string().describe('Absolute path to the project root.'),
@@ -39,7 +40,7 @@ export function makeTaintPathsHandler(ctx: ToolContext) {
     max_paths?: number;
   }): Promise<ToolResult> => {
     const root = resolve(args.project_root);
-    const { analysis, cacheHit, analysisMs } = await ctx.cache.getOrCompute(root, {});
+    const { analysis, cacheHit, analysisMs, found, missed } = await ctx.cache.getOrCompute(root, {});
     const cap = args.max_paths ?? 50;
 
     let paths = analysis.taint_paths;
@@ -54,6 +55,7 @@ export function makeTaintPathsHandler(ctx: ToolContext) {
       cacheHit,
       analysisMs,
       crossFileBudgetExceeded: analysis.cross_file_budget_exceeded === true,
+      coverage: coverageOf(analysis, found, missed),
       totalMatching: totalCount,
       truncated,
       paths: items.map(p => ({

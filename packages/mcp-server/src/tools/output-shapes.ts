@@ -20,6 +20,11 @@ const obj = z.looseObject({});
 const objs = z.array(obj);
 const counts = z.record(z.string(), z.number());
 const provenance = z.string();
+/**
+ * How much of the project the answer covers (`util/coverage.ts`). Always set, but declared
+ * optional: a new required field in a published schema is a breaking change.
+ */
+const coverage = z.looseObject({ complete: z.boolean(), filesFound: z.number(), filesAnalysed: z.number(), reasons: z.array(z.string()) }).optional();
 
 export const scanOutputShape = {
   projectRoot: z.string(),
@@ -28,6 +33,7 @@ export const scanOutputShape = {
   cacheHit: z.boolean(),
   analysisMs: z.number(),
   crossFileBudgetExceeded: z.boolean(),
+  coverage,
   summary: obj,
   findings: objs,
   findingsTruncated: z.boolean(),
@@ -51,6 +57,7 @@ export const taintPathsOutputShape = {
   cacheHit: z.boolean(),
   analysisMs: z.number(),
   crossFileBudgetExceeded: z.boolean(),
+  coverage,
   totalMatching: z.number(),
   truncated: z.boolean(),
   paths: objs,
@@ -111,6 +118,7 @@ export const describeSourceOutputShape = {
 export const attackSurfaceSummaryOutputShape = {
   projectRoot: z.string(),
   cacheHit: z.boolean(),
+  coverage,
   totals: obj,
   entryPoints: obj,
   sinks: obj,

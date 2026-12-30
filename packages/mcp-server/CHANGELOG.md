@@ -6,27 +6,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.2.3] - 2026-12-29
+## [1.3.0] - 2026-12-30
 
 Tested against `circle-ir` **4.34.0** (pin moved from 4.32.0) and `circle-ir-ai`
-**4.65.0**. No tool, input or output schema changes. This is a new circle-ir
-**minor**: an optional tool module built against circle-ir 4.32 (`circle-ir-ai`
+**4.65.0**. No tool or input schema changes; the answers of three tools gain a
+`coverage` object (below). This is a new circle-ir **minor**: an optional tool module built against circle-ir 4.32 (`circle-ir-ai`
 4.62.0 to 4.64.0) is refused at load by this release; use `circle-ir-ai` 4.65.0
 or later on 4.34.
 circle-ir 4.33 and 4.34 change analysis results, so scan results can differ.
-JS/TS, Python and Go report more flows: values built in loops, arguments on a
-row below their call, a raw value beside a checked or sanitized one, and route
-handlers whose registration is not in the scan. Many false positives are gone:
-JSON answers read as pages, redirects inside the site, SQLAlchemy statements,
-`safe_join` paths, `nosql_injection` in projects that only use an SQL database,
-and secret-manager references or example values under a credential name in
-config files. A weak default password in a compose, dev or CI file is `low`
-instead of `high`. Scans of long, minified or one-line JS/TS files finish in
-seconds, and a file that starts with an empty line no longer hangs the scan.
+JS/TS, Java, Python and Go report more flows: values built in loops, arguments
+on a row below their call, a raw value beside a checked or sanitized one, and
+route handlers whose registration is not in the scan. Many false positives are
+gone: JSON answers read as pages, redirects inside the site, SQLAlchemy
+statements, `safe_join` paths, `nosql_injection` in projects that only use an
+SQL database, and secret-manager references or example values under a credential
+name in config files. A weak default password in a compose, dev or CI file is
+`low` instead of `high`. Scans of long, minified or one-line JS/TS files finish
+in seconds, and a file that starts with an empty line no longer hangs the scan.
 See the circle-ir changelog.
+Known issue: `res.send(fs.readFileSync(path.join(dir, path.basename(x))))` written
+on one row is reported as `path_traversal` although `basename` makes it safe
+(cogniumhq/cognium-dev#2005).
+
+### Added
+
+- `scan`, `taint_paths` and `attack_surface_summary` answers have a `coverage`
+  object: `complete`, `filesFound`, `filesAnalysed`, `reasons` and `notAnalysed`.
+  A file that failed, timed out or could not be read, a folder that could not be
+  read, and the files past the limit of 10,000 were left out without a word. For
+  one file, the numbers are those of its folder, and `complete` is false when that
+  file was not analysed.
 
 ### Fixed
 
+- A cached call no longer walks the project tree twice. Since 1.2.2 each call
+  listed the tree once for source files and again for `*.properties` and
+  `*.plist` files, which made cached calls about 46% slower on a tree of 2,234
+  source files. One walk now collects both. Answers and cache invalidation do
+  not change.
 - A project scan gives the same findings on a busy and on an idle machine: the
   cross-file phase has no time limit unless `crossFileBudgetMs` sets one. The
   default was 5 minutes. A very large project can now take longer.

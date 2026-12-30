@@ -70,6 +70,8 @@ export interface CollectOptions {
   language?: SupportedLanguage;
   /** Absolute max number of files to collect (safety cap). */
   maxFiles?: number;
+  /** Filled by `indexMtimes` with what the walk left out: folders it could not read, the file limit. */
+  missed?: string[];
 }
 
 /**
@@ -137,13 +139,38 @@ export function collectFiles(root: string, opts: CollectOptions = {}): Collected
   return out;
 }
 
+/** What one walk over a tree finds: source files and resource files, path → mtime. */
+export interface TreeMtimes {
+  sources: Map<string, number>;
+  resources: Map<string, number>;
+}
+
 /**
  * Cheap mtime index used for cache invalidation. Same walking logic as
  * `collectFiles` but skips reading file contents.
  */
 export function indexMtimes(root: string, opts: CollectOptions = {}): Map<string, number> {
+  return walkMtimes(root, opts, false).sources;
+}
+
+/**
+ * The source index and the resource index from one walk. A cache hit checks
+ * both, and on a large tree a second walk was about a third of the call
+ * (cognium-mcp#137).
+ */
+export function indexTreeMtimes(root: string, opts: CollectOptions = {}): TreeMtimes {
+  return walkMtimes(root, opts, true);
+}
+
+/**
+ * `maxFiles` and `language` limit source files only: with `withResources` the
+ * walk goes on past a full source index, as `collectResources` has no cap.
+ */
+function walkMtimes(root: string, opts: CollectOptions, withResources: boolean): TreeMtimes {
   const absRoot = resolve(root);
-  const out = new Map<string, number>();
+  const sources = new Map<string, number>();
+  const resources = new Map<string, number>();
+  const out: TreeMtimes = { sources, resources };
   const maxFiles = opts.maxFiles ?? 10_000;
 
   let st: import('fs').Stats;
@@ -154,35 +181,48 @@ export function indexMtimes(root: string, opts: CollectOptions = {}): Map<string
   }
 
   if (st.isFile()) {
-    if (detectLanguage(absRoot)) out.set(absRoot, st.mtimeMs);
+    if (detectLanguage(absRoot)) sources.set(absRoot, st.mtimeMs);
     return out;
   }
 
+  let full = false;
   const stack: string[] = [absRoot];
-  while (stack.length > 0 && out.size < maxFiles) {
+  while (stack.length > 0) {
     const dir = stack.pop()!;
     let entries: import('fs').Dirent[];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
+      // Past the file limit only resources are looked for: the limit is what was missed.
+      if (!full) opts.missed?.push(`folder could not be read: ${dir}`);
       continue;
     }
     for (const entry of entries) {
-      if (entry.name.startsWith('.') && entry.name !== '.') continue;
+      if (entry.name.startsWith('.')) continue;
       if (SKIP_DIRS.has(entry.name)) continue;
-      const p = join(dir, entry.name);
       if (entry.isDirectory()) {
-        stack.push(p);
+        stack.push(join(dir, entry.name));
       } else if (entry.isFile()) {
-        const lang = detectLanguage(p);
-        if (!lang) continue;
-        if (opts.language && lang !== opts.language) continue;
-        try {
-          out.set(p, statSync(p).mtimeMs);
-        } catch {
-          // ignore
+        const lang = detectLanguage(entry.name);
+        if (lang) {
+          if (full || (opts.language && lang !== opts.language)) continue;
+          if (sources.size >= maxFiles) {
+            opts.missed?.push(`file limit reached: only the first ${maxFiles} files were read`);
+            if (!withResources) return out;
+            full = true;
+            continue;
+          }
+        } else if (!withResources || !RESOURCE_FILE.test(entry.name)) {
+          continue;
         }
-        if (out.size >= maxFiles) break;
+        const p = join(dir, entry.name);
+        try {
+          const stf = statSync(p);
+          if (lang) sources.set(p, stf.mtimeMs);
+          else if (stf.size <= MAX_RESOURCE_BYTES) resources.set(p, stf.mtimeMs);
+        } catch {
+          // gone or unreadable: skip
+        }
       }
     }
   }
@@ -261,7 +301,5 @@ export function collectResources(root: string): Map<string, string> {
 
 /** The root's resource files, path → mtime, so an edit to one invalidates a cached analysis. */
 export function indexResourceMtimes(root: string): Map<string, number> {
-  const out = new Map<string, number>();
-  walkResources(root, (p, st) => out.set(p, st.mtimeMs));
-  return out;
+  return indexTreeMtimes(root).resources;
 }
