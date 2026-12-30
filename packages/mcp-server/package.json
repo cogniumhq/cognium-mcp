@@ -69,7 +69,7 @@
   },
   "dependencies": {
     "@cognium/code-facts": "0.1.1",
-    "@modelcontextprotocol/core": "^2.3.1",
+    "@modelcontextprotocol/core": "^2.6.0",
     "@modelcontextprotocol/server": "^2.6.0",
     "circle-ir": "4.34.0",
     "yaml": "^2.9.1",
