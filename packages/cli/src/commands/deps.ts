@@ -9,7 +9,7 @@
 import type { Command } from 'commander';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { termSafe } from '../engine/utils/term-safe.js';
+import { termSafe, termSafeLine } from '../engine/utils/term-safe.js';
 import { callServerTool } from '../mcp-client.js';
 import { unzipFlat } from '../unzip.js';
 import { EXIT } from '../exit-codes.js';
@@ -82,7 +82,7 @@ export function registerDepsCommand(program: Command): void {
       if (opts.includeDev) args.include_dev = true;
       const r = await callServerTool('analyze_dependencies', args);
       if (r.isError || !r.structured) {
-        process.stderr.write(`cognium deps: ${r.text || 'analysis failed'}${/advisory_db.* not found/.test(r.text) ? ' (fetch one with: cognium deps snapshot)' : ''}\n`);
+        process.stderr.write(`cognium deps: ${termSafeLine(r.text || 'analysis failed')}${/advisory_db.* not found/.test(r.text) ? ' (fetch one with: cognium deps snapshot)' : ''}\n`);
         process.exitCode = EXIT.usage;
         return;
       }

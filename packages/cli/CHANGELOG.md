@@ -62,10 +62,11 @@ and the `cognium-ai` command line.
   `Partial scan: 120 of 300 file(s) scanned`.
 - Text from a project's own files is escaped before it is printed, as file names
   already are: the coordinates in `scan --project-profile-explain`, the note on a
-  suppression that matched nothing, the error for a config file that is not valid
-  JSON (also in `doctor`), the names in the text reports of `deadcode`, `reach`
-  and `depcalls`, and the matches in `deps`. A control character shows as `\x1b`,
-  and a line break as `\x0a`. JSON and SARIF output is unchanged.
+  suppression that matched nothing, the names in the text reports of `deadcode`,
+  `reach` and `depcalls`, the matches in `deps`, and error messages that quote a
+  config value or a file path. A control character shows as `\x1b`. The error for
+  a config file that is not valid JSON (also in `doctor`) is now one line. JSON
+  and SARIF output is unchanged.
 
 ## [5.3.2] - 2026-12-27
 

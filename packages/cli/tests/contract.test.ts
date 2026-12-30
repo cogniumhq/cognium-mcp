@@ -1,11 +1,14 @@
 /** Spec §4: exit codes, per-file status, output shapes . */
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-import { afterEach, beforeEach, describe, it, expect } from 'vitest';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import Ajv from 'ajv-draft-04';
+import { run } from '../src/program.js';
+import { UsageError } from '../src/engine/utils/options.js';
+import type { LoadCommandModulesResult } from '../src/loader.js';
 import { depCallsText, type DepCallsReport } from '../src/engine/graph-facts.js';
 import { cognium, FIX } from './helpers.js';
 
@@ -174,6 +177,75 @@ describe("text from a project's own files is escaped in text output", () => {
     const doctor = cognium(['doctor'], {}, dir);
     expect(doctor.stdout).toMatch(/FAIL config: .*\\x1b/);
     expect(doctor.stdout).not.toContain('\x1b');
+
+    // Line breaks in the quoted JSON become spaces, so the message stays readable.
+    put('cognium.config.json', '{\n  "a": x\n}');
+    const broken = cognium(['scan', '.'], {}, dir);
+    expect(broken.stderr).toMatch(/Failed to parse cognium\.config\.json: .*"\{ "a": x \}".*\. Fix the JSON or remove the file\./);
+    expect(cognium(['doctor'], {}, dir).stdout).toMatch(/FAIL config: .*"\{ "a": x \}"/);
+  });
+
+  it('scan: severity and categories values in the config file', () => {
+    put('a.ts', 'export const a = 1;\n');
+    put('cognium.config.json', JSON.stringify({ severity: `loud${RAW}` }));
+    const severity = cognium(['scan', '.'], {}, dir);
+    expect(severity.code).toBe(2);
+    expect(severity.stderr).toContain(`invalid severity level 'loud${SHOWN}'`);
+    expect(severity.stderr).not.toContain('\x1b');
+    put('cognium.config.json', JSON.stringify({ categories: [`other${RAW}`] }));
+    const categories = cognium(['scan', '.'], {}, dir);
+    expect(categories.code).toBe(2);
+    expect(categories.stderr).toContain(`unknown category 'other${SHOWN}'`);
+    expect(categories.stderr).not.toContain('\x1b');
+  });
+
+  it('deps: a path in the error', () => {
+    mkdirSync(join(dir, `app${RAW}`));
+    const r = cognium(['deps', `app${RAW}`], {}, dir);
+    expect(r.code).toBe(2);
+    expect(r.stderr).toContain(`app${SHOWN}`);
+    expect(r.stderr).not.toContain('\x1b');
+  });
+
+  // Root reads a file whatever its mode, so there is no error to print.
+  it.skipIf(process.getuid?.() === 0)('sbom, deadcode, entries, reach and depcalls: a file that cannot be read', () => {
+    put('head/z.ts', 'export const z = 1;\n');
+    put(`ts/a${RAW}.ts`, 'export const a = 1;\n');
+    put(`java/A${RAW}.java`, 'class A {}\n');
+    put(`pom${RAW}/pom.xml`, pom(''));
+    for (const f of [`ts/a${RAW}.ts`, `java/A${RAW}.java`, `pom${RAW}/pom.xml`]) chmodSync(join(dir, f), 0);
+    for (const args of [
+      ['sbom', '.'], ['deadcode', 'ts'], ['entries', 'ts'], ['reach', 'head', '--base', 'ts'],
+      ['depcalls', 'java', '--artifact', 'com.fasterxml.jackson.core:jackson-databind'],
+    ]) {
+      const r = cognium(args, {}, dir);
+      expect(r.code, args[0]).toBe(2);
+      expect(r.stderr, args[0]).toContain('EACCES');
+      expect(r.stderr, args[0]).toContain(SHOWN);
+      expect(r.stderr, args[0]).not.toContain('\x1b');
+    }
+  });
+
+  it('an error that ends the command: each line is escaped and the lines stay', async () => {
+    const stderr = async (error: Error): Promise<string> => {
+      const loaded = { refusals: [], modules: [{
+        id: 'test', version: '1.0.0', licence: 'MIT', circleIrRange: '0.0', commands: ['boom'],
+        register: (p: { command(n: string): { action(f: () => Promise<void>): void } }) => {
+          p.command('boom').action(async () => { throw error; });
+        },
+      }] } as unknown as LoadCommandModulesResult;
+      const write = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+      try {
+        expect(await run(['boom'], loaded)).toBe(2);
+        return write.mock.calls.map((c) => String(c[0])).join('');
+      } finally {
+        write.mockRestore();
+      }
+    };
+    expect(await stderr(new Error(`first${RAW}\nsecond line`))).toBe(`Fatal error: first${SHOWN}\nsecond line\n`);
+    expect(await stderr(new UsageError(`bad${RAW}`))).toBe(`Error: bad${SHOWN}\n\nRun 'cognium --help' for usage information\n`);
+    const io = Object.assign(new Error("EACCES: permission denied, open 'a\nb'"), { code: 'EACCES', syscall: 'open' });
+    expect(await stderr(io)).toBe("Fatal error: EACCES: permission denied, open 'a\\x0ab'\n");
   });
 
   it('deadcode and reach: declaration names, in text only', () => {

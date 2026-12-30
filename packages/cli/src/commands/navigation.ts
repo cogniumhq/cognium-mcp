@@ -14,7 +14,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { EXIT } from '../exit-codes.js';
 import { UsageError } from '../engine/utils/options.js';
-import { termSafe } from '../engine/utils/term-safe.js';
+import { termSafe, termSafeError } from '../engine/utils/term-safe.js';
 import { parseLimit, toolAnswer } from '../one-answer.js';
 
 const LANGUAGES = ['java', 'javascript', 'typescript', 'python', 'go', 'rust', 'bash', 'html'] as const;
@@ -129,7 +129,7 @@ function register(program: Command, kind: 'callers' | 'callees'): void {
         process.exitCode = EXIT.ok;
       } catch (err) {
         if ((err as Error).name !== 'UsageError') throw err;
-        process.stderr.write(`cognium ${kind}: ${(err as Error).message}\n`);
+        process.stderr.write(`cognium ${kind}: ${termSafeError(err)}\n`);
         process.exitCode = EXIT.usage;
       }
     });

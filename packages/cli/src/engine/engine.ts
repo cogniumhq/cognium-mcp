@@ -47,7 +47,7 @@ import {
   type ScanResult, type CrossFileData, type ProjectProfileSummary,
   anyPartial,
 } from './formatters.js';
-import { spinnerFileLabel } from './utils/term-safe.js';
+import { spinnerFileLabel, termSafeError, termSafeLine } from './utils/term-safe.js';
 import { version } from './version.js';
 import { buildInfo } from './build-info.js';
 import { showHelp, showVersion, unknownOptions } from './utils/args.js';
@@ -217,7 +217,7 @@ export function loadConfig(profilePath?: string): CogniumConfig | null {
     // closed so the scan does not run with unintended defaults. Callers let
     // this propagate to the top-level handler, which exits non-zero.
     throw new Error(
-      `Failed to parse ${configPath}: ${termSafe(err instanceof Error ? err.message : String(err))}. ` +
+      `Failed to parse ${configPath}: ${termSafeLine(err instanceof Error ? err.message : String(err))}. ` +
       'Fix the JSON or remove the file.',
       { cause: err },
     );
@@ -1911,7 +1911,7 @@ async function runScan(targetPath: string, options: ScanOptions): Promise<void> 
 
   } catch (error) {
     if (spin) spin.fail('Analysis failed');
-    console.error(colors.red(error instanceof Error ? error.message : 'Unknown error'));
+    console.error(colors.red(error instanceof Error ? termSafeError(error) : 'Unknown error'));
     await exitAfterFlush(EXIT_ERROR);
   }
 }
@@ -2091,7 +2091,7 @@ async function runMetrics(targetPath: string, options: MetricsOptions): Promise<
 
   } catch (error) {
     if (spin) spin.fail('Metrics analysis failed');
-    console.error(colors.red(error instanceof Error ? error.message : 'Unknown error'));
+    console.error(colors.red(error instanceof Error ? termSafeError(error) : 'Unknown error'));
     process.exit(2);
   }
 }
@@ -2693,7 +2693,7 @@ export async function runCommand(command: string | undefined, args: string[], op
     try {
       await runSbom(args[0], sbomOptions);
     } catch (e) {
-      if (e instanceof UsageError) { console.error(colors.red(`Error: ${e.message}`)); process.exit(EXIT_ERROR); }
+      if (e instanceof UsageError) { console.error(colors.red(`Error: ${termSafeError(e)}`)); process.exit(EXIT_ERROR); }
       throw e;
     }
     return;
@@ -2755,7 +2755,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       else writeStdout(payload + '\n');
       if (outputFile) console.error(`Wrote ${outputFile}`);
     } catch (e) {
-      if (e instanceof UsageError) { console.error(colors.red(`Error: ${e.message}`)); process.exit(EXIT_ERROR); }
+      if (e instanceof UsageError) { console.error(colors.red(`Error: ${termSafeError(e)}`)); process.exit(EXIT_ERROR); }
       throw e;
     }
     await exitAfterFlush(0);
@@ -2780,7 +2780,7 @@ export async function runCommand(command: string | undefined, args: string[], op
       }
       await exitAfterFlush(recheckExitCode(report));
     } catch (e) {
-      if (e instanceof UsageError) { console.error(colors.red(`Error: ${e.message}`)); process.exit(2); }
+      if (e instanceof UsageError) { console.error(colors.red(`Error: ${termSafeError(e)}`)); process.exit(2); }
       throw e;
     }
     return;
