@@ -19,7 +19,7 @@ import {
   collectFiles,
   collectResources,
   indexMtimes,
-  indexResourceMtimes,
+  indexTreeMtimes,
   mtimesEqual,
   SKIPPED_DIRECTORIES,
 } from './util/files.js';
@@ -97,8 +97,11 @@ export class ProjectCache {
 
     const langOpt = opts.language as ProjectScanOptions['language'];
     const missed: string[] = [];
-    const currentMtimes = indexMtimes(absRoot, { missed, ...(langOpt ? { language: langOpt as never } : {}) });
-    const currentResourceMtimes = indexResourceMtimes(absRoot);
+    // One walk for both: this runs on every call, cache hits included.
+    const { sources: currentMtimes, resources: currentResourceMtimes } = indexTreeMtimes(absRoot, {
+      missed,
+      ...(langOpt ? { language: langOpt as never } : {}),
+    });
 
     if (
       existing &&

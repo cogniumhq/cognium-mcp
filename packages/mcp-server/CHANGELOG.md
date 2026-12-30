@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- A cached call no longer walks the project tree twice. Since 1.2.2 each call
+  listed the tree once for source files and again for `*.properties` and
+  `*.plist` files, which made cached calls about 46% slower on a tree of 2,234
+  source files. One walk now collects both. Answers and cache invalidation do
+  not change.
 - A project scan gives the same findings on a busy and on an idle machine: the
   cross-file phase has no time limit unless `crossFileBudgetMs` sets one. The
   default was 5 minutes. A very large project can now take longer.
