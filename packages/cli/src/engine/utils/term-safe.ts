@@ -19,6 +19,22 @@ export function termSafe(name: string): string {
   });
 }
 
+/** A message that can quote a file: its line breaks become spaces, then `termSafe`. One line, still readable. */
+export function termSafeLine(text: string): string {
+  return termSafe(text.replace(/\s*[\r\n\t]\s*/g, ' '));
+}
+
+/**
+ * An error's message for the terminal. The CLI's own messages may have several
+ * lines, so each line is escaped by itself. A file system error is one line
+ * that names a path, so a line break in it belongs to the name and is escaped.
+ */
+export function termSafeError(err: unknown): string {
+  const message = err instanceof Error ? err.message : String(err);
+  if (typeof (err as NodeJS.ErrnoException | null)?.syscall === 'string') return termSafe(message);
+  return message.split(/\r?\n/).map(termSafe).join('\n');
+}
+
 /**
  * The scan and metrics spinners' file label: the path under the scan root,
  * escaped (`termSafe`) and only then cut to its last `maxLen` characters, so a

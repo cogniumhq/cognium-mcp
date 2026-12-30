@@ -20,6 +20,7 @@
  * `--category` selection treats them as `hardening`.
  */
 import { UsageError } from './utils/options.js';
+import { termSafe } from './utils/term-safe.js';
 
 /** Categories accepted by `--category` and written by `cognium init`. */
 export const VALID_CATEGORIES: readonly string[] = [
@@ -96,7 +97,7 @@ export function parseCategory(raw: unknown, source = '--category'): string | und
   }
   for (const p of parts) {
     if (!VALID_CATEGORIES.includes(p)) {
-      throw new UsageError(`unknown category '${p}' in ${source}. Valid categories: ${VALID_CATEGORIES.join(', ')}`);
+      throw new UsageError(`unknown category '${termSafe(p)}' in ${source}. Valid categories: ${VALID_CATEGORIES.join(', ')}`);
     }
   }
   return parts.join(',');

@@ -9,6 +9,7 @@
 import type { Command } from 'commander';
 import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { termSafe, termSafeLine } from '../engine/utils/term-safe.js';
 import { callServerTool } from '../mcp-client.js';
 import { unzipFlat } from '../unzip.js';
 import { EXIT } from '../exit-codes.js';
@@ -34,7 +35,7 @@ function textReport(s: Record<string, unknown>): string {
     const id = String((m.advisory as { id?: unknown } | undefined)?.id ?? m.id ?? m.advisory_id ?? '?');
     const pkg = String(m.name ?? m.package ?? '');
     const ver = String(m.version ?? '');
-    lines.push(`  ${id}  ${pkg}${ver ? `@${ver}` : ''}`);
+    lines.push(`  ${termSafe(`${id}  ${pkg}${ver ? `@${ver}` : ''}`)}`);
   }
   return lines.join('\n');
 }
@@ -81,7 +82,7 @@ export function registerDepsCommand(program: Command): void {
       if (opts.includeDev) args.include_dev = true;
       const r = await callServerTool('analyze_dependencies', args);
       if (r.isError || !r.structured) {
-        process.stderr.write(`cognium deps: ${r.text || 'analysis failed'}${/advisory_db.* not found/.test(r.text) ? ' (fetch one with: cognium deps snapshot)' : ''}\n`);
+        process.stderr.write(`cognium deps: ${termSafeLine(r.text || 'analysis failed')}${/advisory_db.* not found/.test(r.text) ? ' (fetch one with: cognium deps snapshot)' : ''}\n`);
         process.exitCode = EXIT.usage;
         return;
       }

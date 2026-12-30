@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { installStatus, statusLines } from '../status.js';
 import type { LoadCommandModulesResult } from '../loader.js';
 import { initWasm } from '../engine/engine.js';
+import { termSafeLine } from '../engine/utils/term-safe.js';
 import { EXIT } from '../exit-codes.js';
 
 export function registerInfoCommands(program: Command, loaded: LoadCommandModulesResult): void {
@@ -54,7 +55,7 @@ export function registerInfoCommands(program: Command, loaded: LoadCommandModule
         process.stdout.write(JSON.stringify({ ...s, checks, ok }, null, 2) + '\n');
       } else {
         const lines = statusLines(s);
-        for (const c of checks) lines.push(`${c.ok ? 'ok  ' : 'FAIL'} ${c.check}: ${c.detail}`);
+        for (const c of checks) lines.push(`${c.ok ? 'ok  ' : 'FAIL'} ${c.check}: ${termSafeLine(c.detail)}`);
         process.stdout.write(lines.join('\n') + '\n');
       }
       process.exitCode = ok ? EXIT.ok : EXIT.usage;
