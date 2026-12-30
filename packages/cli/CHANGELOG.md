@@ -10,6 +10,29 @@ and the `cognium-ai` command line.
 
 ## [Unreleased]
 
+## [5.4.0] - 2026-12-30
+
+Tested against `circle-ir` **4.34.0**, `@cognium/mcp-server` **1.3.0** and
+`@cognium/project-profile-detect` **1.1.3** (all exact). The `circle-ir` pin
+moves from 4.32.0 to 4.34.0, two minors: an optional `circle-ir-ai` module
+built on 4.32 (4.62.0 to 4.64.0) is refused at load; install 4.65.0 or later.
+No command, flag or output-format changes from the engine; those listed below are
+the CLI's own.
+circle-ir 4.33 and 4.34 change analysis results, so scan results can differ.
+JS/TS, Java, Python and Go report more flows: values built in loops, arguments
+on a row below their call, a raw value beside a checked or sanitized one, and
+route handlers whose registration is not in the scan. Many false positives are
+gone: JSON answers read as pages, redirects inside the site, SQLAlchemy
+statements, `safe_join` paths, `nosql_injection` in projects that only use an
+SQL database, and secret-manager references or example values under a credential
+name in config files. A weak default password in a compose, dev or CI file is
+`low` instead of `high`. Scans of long, minified or one-line JS/TS files finish
+in seconds, and a file that starts with an empty line no longer hangs the scan.
+See the circle-ir changelog.
+Known issue: `res.send(fs.readFileSync(path.join(dir, path.basename(x))))` written
+on one row is reported as `path_traversal` although `basename` makes it safe
+(cogniumhq/cognium-dev#2005).
+
 ### Added
 
 - The JSON report of `scan` has a `coverage` object: `complete`, `files_found`,
