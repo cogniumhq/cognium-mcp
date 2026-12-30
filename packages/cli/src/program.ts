@@ -15,6 +15,7 @@ import { makeAnalysis } from './analysis.js';
 import { EXIT } from './exit-codes.js';
 import { installStatus, statusLines } from './status.js';
 import { applyLogLevel, applyFindingsInstrumentation } from './engine/engine.js';
+import { termSafeError } from './engine/utils/term-safe.js';
 
 /**
  * The context every module command gets. One `analysis` per run: the module's
@@ -105,10 +106,10 @@ export async function run(argv: readonly string[], loaded: LoadCommandModulesRes
     }
     const name = (err as Error).name;
     if (name === 'UsageError') {
-      process.stderr.write(`Error: ${(err as Error).message}\n\nRun 'cognium --help' for usage information\n`);
+      process.stderr.write(`Error: ${termSafeError(err)}\n\nRun 'cognium --help' for usage information\n`);
       return EXIT.usage;
     }
-    process.stderr.write(`Fatal error: ${(err as Error).message}\n`);
+    process.stderr.write(`Fatal error: ${termSafeError(err)}\n`);
     return EXIT.usage;
   }
   return typeof process.exitCode === 'number' ? process.exitCode : EXIT.ok;

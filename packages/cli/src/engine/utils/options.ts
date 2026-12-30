@@ -7,6 +7,7 @@
  */
 
 import { existsSync } from 'fs';
+import { termSafe } from './term-safe.js';
 
 /**
  * Exit status of every usage, configuration and runtime error, in every
@@ -50,7 +51,7 @@ export function parseSeverity(raw: unknown): string | undefined {
   }
   for (const p of parts) {
     if (!(SEVERITY_LEVELS as readonly string[]).includes(p)) {
-      throw new UsageError(`invalid severity level '${p}'. Must be one of: ${SEVERITY_LEVELS.join(', ')}`);
+      throw new UsageError(`invalid severity level '${termSafe(p)}'. Must be one of: ${SEVERITY_LEVELS.join(', ')}`);
     }
   }
   return parts.join(',');

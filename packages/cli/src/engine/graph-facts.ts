@@ -694,10 +694,10 @@ export function depCallsText(r: DepCallsReport): string {
   ];
   for (const c of r.calls) {
     const strong = c.tests.find(t => t.class === 'strong');
-    lines.push(`  ${strong ? 'covered  ' : 'uncovered'} ${termSafe(c.site.file)}:${c.site.line}  ${c.receiver}.${c.methodName}${strong ? `  ← ${termSafe(strong.file)}:${strong.line}` : ''}`);
+    lines.push(`  ${strong ? 'covered  ' : 'uncovered'} ${termSafe(c.site.file)}:${c.site.line}  ${termSafe(`${c.receiver}.${c.methodName}`)}${strong ? `  ← ${termSafe(strong.file)}:${strong.line}` : ''}`);
   }
   for (const u of r.unattributedSites) {
-    lines.push(`  unattributed ${termSafe(u.site.file)}:${u.site.line}  ${u.receiver ? `${u.receiver}.` : ''}${u.methodName}`);
+    lines.push(`  unattributed ${termSafe(u.site.file)}:${u.site.line}  ${termSafe(`${u.receiver ? `${u.receiver}.` : ''}${u.methodName}`)}`);
   }
   if (r.partial.length) lines.push(`partial: ${r.partial.map(termSafe).join(', ')}`);
   return lines.join('\n');
@@ -762,7 +762,7 @@ export function deadCodeText(r: DeadCodeReport): string {
     const line = r.locations[f.id]?.[0];
     const why = f.verdict === 'may-be-live' && f.reasons.length > 0 ? ` (${f.reasons.join(', ')})` : '';
     const test = f.reachedByTest ? ' [reached by tests]' : '';
-    lines.push(`  ${f.verdict.padEnd(11)} ${termSafe(f.file)}${line ? `:${line}` : ''}  ${f.qualified_name} (${f.kind})${why}${test}`);
+    lines.push(`  ${f.verdict.padEnd(11)} ${termSafe(f.file)}${line ? `:${line}` : ''}  ${termSafe(f.qualified_name)} (${f.kind})${why}${test}`);
   }
   if (facts.length === 0) lines.push(`  no facts with verdict ${r.verdicts.join(' or ')}`);
   lines.push('');
@@ -816,7 +816,7 @@ export function reachText(r: ReachReport): string {
       : d.weak ? `weak from ${d.weak.entry.kind}` : 'no path';
     const unresolved = d.unresolvedCount > 0 ? `, ${d.unresolvedCount} unresolved site(s)` : '';
     const moves = d.moveCandidates.length > 0 ? `, ${d.moveCandidates.length} move candidate(s)` : '';
-    lines.push(`  removed  ${termSafe(d.file)}  ${d.qualified_name ?? d.id} (${d.kind}) — ${reach}${unresolved}${moves}`);
+    lines.push(`  removed  ${termSafe(d.file)}  ${termSafe(d.qualified_name ?? d.id)} (${d.kind}) — ${reach}${unresolved}${moves}`);
   }
   for (const m of r.moved) lines.push(`  moved    ${termSafe(m.from)} → ${termSafe(m.to)} (${m.relation})`);
   if (r.removed.length === 0 && r.moved.length === 0) lines.push('  nothing removed');

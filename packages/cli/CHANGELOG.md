@@ -60,6 +60,13 @@ and the `cognium-ai` command line.
 - A scan cut short by the project size ceiling or the cross-file budget no longer
   ends its status line with a green tick. It shows a warning and, at the ceiling,
   `Partial scan: 120 of 300 file(s) scanned`.
+- Text from a project's own files is escaped before it is printed, as file names
+  already are: the coordinates in `scan --project-profile-explain`, the note on a
+  suppression that matched nothing, the names in the text reports of `deadcode`,
+  `reach` and `depcalls`, the matches in `deps`, and error messages that quote a
+  config value or a file path. A control character shows as `\x1b`. The error for
+  a config file that is not valid JSON (also in `doctor`) is now one line. JSON
+  and SARIF output is unchanged.
 
 ## [5.3.2] - 2026-12-27
 
