@@ -51,6 +51,9 @@ A project larger than the size ceiling (about 7,000 characters per MB of Node he
 
 Weak random numbers, weak cryptography and passwords in logs are part of a plain scan. `--category security` leaves them out; `--category security,hardening` keeps them.
 
+`deps` has no `--severity`: it exits 1 when at least one advisory matches a dependency, and 0 when none does.
+`callers` and `callees` exit 0 whatever they find, since their answers are facts, and 2 for a bad request.
+
 ## Limits
 
 - It is static analysis. It reads source code and does not run it, so it cannot see runtime configuration, deployed infrastructure, or flaws in business logic and authorization that leave no source-to-sink path.
