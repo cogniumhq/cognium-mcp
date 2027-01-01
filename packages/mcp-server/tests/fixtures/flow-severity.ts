@@ -34,7 +34,7 @@ export const FLOW_SEVERITY_CASES: FlowSeverityCase[] = [
     tag: 'react-19:javascript-url-blocked', expected: 'low', ruleSeverity: 'medium',
   },
   {
-    name: 'argv', file: 'src/routes.ts', sinkType: 'command_injection', sinkLine: 7,
+    name: 'argv', file: 'src/tags.ts', sinkType: 'command_injection', sinkLine: 7,
     tag: 'argv-no-shell:argument-injection', expected: 'medium', ruleSeverity: 'critical',
   },
   {
@@ -53,15 +53,15 @@ const FILES: Record<FlowSeverityCase['name'], Record<string, string>> = {
       `}\n`,
   },
   argv: {
-    'src/routes.ts':
+    'src/tags.ts':
       `import { spawn } from 'child_process';\n` +
       `import express from 'express';\n` +
-      `const GIT = 'git';\n` +
-      `const app = express();\n` +
-      `app.get('/clone', (req, res) => {\n` +
-      `  const v = req.query.v;\n` +
-      `  spawn(GIT, ['clone', v]);\n` +
-      `  res.send('ok');\n` +
+      `const VCS = 'git';\n` +
+      `const server = express();\n` +
+      `server.get('/tags', (req, res) => {\n` +
+      `  const branch = req.query.branch;\n` +
+      `  spawn(VCS, ['tag', '--contains', branch]);\n` +
+      `  res.json({ ok: true });\n` +
       `});\n`,
   },
   library: {
