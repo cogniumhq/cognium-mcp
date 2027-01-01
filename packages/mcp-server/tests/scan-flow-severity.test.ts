@@ -1,0 +1,143 @@
+/**
+ * cognium-mcp#162: `scan` reports a per-file taint flow at the severity the
+ * CLI gives it. The CLI lowers a flow's severity for three tags
+ * (`applyTagSeverityDowngrade` in packages/cli/src/engine/formatters.ts); the
+ * server used the sink type's severity alone, and never saw the React 19 tag
+ * at all because it did not hand the engine the project's npm manifest.
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { ProjectCache } from '../src/cache.js';
+import type { ToolContext } from '../src/tools/types.js';
+import { makeScanHandler } from '../src/tools/scan.js';
+import {
+  applyTagSeverityDowngrade, flowSeverity, ARGV_NO_SHELL_TAG, LIBRARY_API_SURFACE_TAG,
+} from '../src/util/flow-severity.js';
+import { manifestsKey, nearestNpmManifestFiles, nearestNpmManifests } from '../src/util/npm-manifests.js';
+import { FLOW_SEVERITY_CASES, reactPackageJson, writeFlowSeveritySubjects } from './fixtures/flow-severity.js';
+
+interface ToolResultLike { content: Array<{ text: string }>; isError?: boolean }
+interface Flow { file: string; sink_type: string; sink_line: number; severity: string; tags?: string[] }
+const parse = (r: unknown): { taintFlows: Flow[]; cacheHit: boolean } =>
+  JSON.parse((r as ToolResultLike).content[0].text);
+
+let root: string;
+let dirs: ReturnType<typeof writeFlowSeveritySubjects>;
+let ctx: ToolContext;
+
+beforeAll(() => {
+  root = mkdtempSync(join(tmpdir(), 'cognium-mcp-flow-severity-'));
+  dirs = writeFlowSeveritySubjects(root);
+  ctx = { cache: new ProjectCache(8) };
+});
+
+afterAll(() => {
+  rmSync(root, { recursive: true, force: true });
+  ctx.cache.clear();
+});
+
+const flowOf = (flows: Flow[], c: (typeof FLOW_SEVERITY_CASES)[number]): Flow | undefined =>
+  flows.find(f => f.file === join(dirs[c.name], c.file) && f.sink_type === c.sinkType && f.sink_line === c.sinkLine);
+
+describe('scan: a flow\'s severity follows its tags, as in the CLI', () => {
+  for (const c of FLOW_SEVERITY_CASES) {
+    it(`${c.name}: ${c.sinkType} is ${c.expected}, tagged ${c.tag}`, async () => {
+      const out = parse(await makeScanHandler(ctx)({ path: dirs[c.name] }));
+      const flow = flowOf(out.taintFlows, c);
+      expect(flow, JSON.stringify(out.taintFlows)).toBeDefined();
+      expect(flow!.tags).toContain(c.tag);
+      expect(flow!.severity).toBe(c.expected);
+    }, 60_000);
+
+    it(`${c.name}: the severity filter selects it at ${c.expected}, not at ${c.ruleSeverity}`, async () => {
+      const at = parse(await makeScanHandler(ctx)({ path: dirs[c.name], severity: [c.expected] }));
+      expect(flowOf(at.taintFlows, c)).toBeDefined();
+      const before = parse(await makeScanHandler(ctx)({ path: dirs[c.name], severity: [c.ruleSeverity] }));
+      expect(flowOf(before.taintFlows, c)).toBeUndefined();
+    }, 60_000);
+  }
+});
+
+describe('scan: the npm manifest reaches the engine', () => {
+  it('React 18: the JSX href flow keeps its sink type\'s severity and has no React 19 tag', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cognium-mcp-react18-'));
+    try {
+      const sub = writeFlowSeveritySubjects(dir).react19;
+      writeFileSync(join(sub, 'package.json'), reactPackageJson('^18.3.1'), 'utf8');
+      const c = FLOW_SEVERITY_CASES.find(x => x.name === 'react19')!;
+      const out = parse(await makeScanHandler({ cache: new ProjectCache(2) })({ path: sub }));
+      const flow = out.taintFlows.find(f => f.file === join(sub, c.file) && f.sink_line === c.sinkLine);
+      expect(flow).toBeDefined();
+      expect(flow!.tags ?? []).not.toContain(c.tag);
+      expect(flow!.severity).toBe(c.ruleSeverity);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('a changed package.json refreshes a cached answer; an unchanged one is a cache hit', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'cognium-mcp-react-bump-'));
+    try {
+      const sub = writeFlowSeveritySubjects(dir).react19;
+      const c = FLOW_SEVERITY_CASES.find(x => x.name === 'react19')!;
+      const local: ToolContext = { cache: new ProjectCache(2) };
+      const sev = (o: ReturnType<typeof parse>) =>
+        o.taintFlows.find(f => f.file === join(sub, c.file) && f.sink_line === c.sinkLine)?.severity;
+
+      const first = parse(await makeScanHandler(local)({ path: sub }));
+      expect(sev(first)).toBe('low');
+      const again = parse(await makeScanHandler(local)({ path: sub }));
+      expect(again.cacheHit).toBe(true);
+
+      writeFileSync(join(sub, 'package.json'), reactPackageJson('^18.3.1'), 'utf8');
+      const after = parse(await makeScanHandler(local)({ path: sub }));
+      expect(after.cacheHit).toBe(false);
+      expect(sev(after)).toBe('medium');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
+describe('applyTagSeverityDowngrade: the CLI\'s policy', () => {
+  it('React 19 href goes to low whatever the severity', () => {
+    for (const s of ['critical', 'high', 'medium', 'low'] as const) {
+      expect(applyTagSeverityDowngrade(s, ['react-19:javascript-url-blocked'])).toBe('low');
+    }
+  });
+
+  it('library API surface and argv without a shell cap at medium and never raise', () => {
+    for (const tag of [LIBRARY_API_SURFACE_TAG, ARGV_NO_SHELL_TAG]) {
+      expect(applyTagSeverityDowngrade('critical', [tag])).toBe('medium');
+      expect(applyTagSeverityDowngrade('high', [tag])).toBe('medium');
+      expect(applyTagSeverityDowngrade('medium', [tag])).toBe('medium');
+      expect(applyTagSeverityDowngrade('low', [tag])).toBe('low');
+    }
+  });
+
+  it('no tags, or other tags, change nothing', () => {
+    expect(applyTagSeverityDowngrade('critical', undefined)).toBe('critical');
+    expect(applyTagSeverityDowngrade('high', [])).toBe('high');
+    expect(applyTagSeverityDowngrade('critical', ['tool-arguments:local-input'])).toBe('critical');
+  });
+
+  it('flowSeverity starts from the sink type\'s rule, high when the type is unknown', () => {
+    expect(flowSeverity({ sink_type: 'command_injection' })).toBe('critical');
+    expect(flowSeverity({ sink_type: 'command_injection', tags: [ARGV_NO_SHELL_TAG] })).toBe('medium');
+    expect(flowSeverity({ sink_type: 'no_such_sink_type' })).toBe('high');
+  });
+});
+
+describe('nearestNpmManifests', () => {
+  it('finds the package.json above a folder and stops at .git; none gives no context', () => {
+    const sub = dirs.react19;
+    const found = nearestNpmManifests(join(sub, 'src'));
+    expect(found?.js.packageJson).toContain('"react": "^19.0.0"');
+    expect(nearestNpmManifests(dirs.argv)).toBeUndefined();
+    expect(manifestsKey(undefined)).toBe('');
+    expect(manifestsKey(nearestNpmManifestFiles(sub))).toContain(join(sub, 'package.json'));
+  });
+});

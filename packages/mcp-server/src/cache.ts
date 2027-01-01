@@ -24,6 +24,7 @@ import {
   SKIPPED_DIRECTORIES,
 } from './util/files.js';
 import { ensureAnalyzer } from './util/wasm.js';
+import { manifestsKey, nearestNpmManifestFiles, readNpmManifests } from './util/npm-manifests.js';
 
 /**
  * Per-project analysis options that participate in the cache key. Two
@@ -45,6 +46,8 @@ interface CacheEntry {
   mtimes: Map<string, number>;
   /** The `*.properties` / `*.plist` files the analysis read (cognium-mcp#134). */
   resourceMtimes: Map<string, number>;
+  /** The npm manifests handed to the engine, as `manifestsKey` (cognium-mcp#162). */
+  manifests: string;
   computedAt: number;
   analysisMs: number;
 }
@@ -103,10 +106,18 @@ export class ProjectCache {
       ...(langOpt ? { language: langOpt as never } : {}),
     });
 
+    // The npm manifests the CLI hands the engine (the React 19 and js-yaml
+    // gates read them): found and stat'ed on every call, so an edited
+    // manifest refreshes the answer; read only when the analysis runs
+    // (cognium-mcp#162).
+    const manifestFiles = nearestNpmManifestFiles(absRoot);
+    const manifests = manifestsKey(manifestFiles);
+
     if (
       existing &&
       mtimesEqual(existing.mtimes, currentMtimes) &&
-      mtimesEqual(existing.resourceMtimes, currentResourceMtimes)
+      mtimesEqual(existing.resourceMtimes, currentResourceMtimes) &&
+      existing.manifests === manifests
     ) {
       // Touch for LRU: re-insert to move to the end of the Map's iteration order.
       this.entries.delete(key);
@@ -124,6 +135,7 @@ export class ProjectCache {
     const files = collectFiles(absRoot, langOpt ? { language: langOpt as never } : {});
     // What the CLI forwards on a directory scan, so both doors give one answer (cognium-mcp#134).
     const resources = collectResources(absRoot);
+    const dependencyContext = readNpmManifests(manifestFiles);
     const t0 = Date.now();
     const analysis = await analyzeProject(
       files.map(f => ({ code: f.code, filePath: f.filePath, language: f.language })),
@@ -133,6 +145,7 @@ export class ProjectCache {
         // scan report less on a busy machine (cogniumhq/cognium-dev#1993).
         crossFileBudgetMs: opts.crossFileBudgetMs ?? 0,
         ...(resources.size > 0 ? { resources } : {}),
+        ...(dependencyContext ? { dependencyContext } : {}),
       },
     );
     const analysisMs = Date.now() - t0;
@@ -142,6 +155,7 @@ export class ProjectCache {
       analysis,
       mtimes: currentMtimes,
       resourceMtimes: currentResourceMtimes,
+      manifests,
       computedAt: Date.now(),
       analysisMs,
     };
