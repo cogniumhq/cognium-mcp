@@ -11,6 +11,7 @@
 
 import { existsSync, readFileSync, statSync, type Stats } from 'fs';
 import { dirname, join } from 'path';
+import { fileInside, pathInside } from '../roots.js';
 
 export interface NpmDependencyContext {
   js: { packageJson?: string; packageLock?: string };
@@ -22,10 +23,17 @@ export interface NpmManifestFiles {
   packageLock?: { path: string; stats: Stats };
 }
 
-function fileAt(path: string): { path: string; stats: Stats } | undefined {
+/**
+ * The file at `path` with its stat. With a `bound` (a real path), only a
+ * regular file whose real path lies inside it, read as that real path: a
+ * symlink that leads out of the bound reads as no file (`fileInside`).
+ */
+function fileAt(path: string, bound?: string): { path: string; stats: Stats } | undefined {
   try {
-    const stats = statSync(path);
-    return stats.isFile() ? { path, stats } : undefined;
+    const real = bound === undefined ? path : fileInside(bound, path);
+    if (real === undefined) return undefined;
+    const stats = statSync(real);
+    return stats.isFile() ? { path: real, stats } : undefined;
   } catch {
     return undefined;
   }
@@ -36,17 +44,24 @@ function fileAt(path: string): { path: string; stats: Stats } | undefined {
  * `package-lock.json` / `npm-shrinkwrap.json` at or above that (an npm
  * workspace keeps its one lockfile at the root). Stops at a `.git` entry or
  * the filesystem root. Undefined when neither is found.
+ *
+ * `bound`, a real path, is the highest folder it may read (the allowed root
+ * of a confined call that holds `start`): it climbs no higher, and it reads a
+ * manifest only when its real path lies inside `bound`. Without one it walks
+ * as the CLI does.
  */
-export function nearestNpmManifestFiles(start: string): NpmManifestFiles | undefined {
+export function nearestNpmManifestFiles(start: string, bound?: string): NpmManifestFiles | undefined {
+  if (bound !== undefined && pathInside(bound, start) === undefined) return undefined;
   let dir = start;
   let packageJson: NpmManifestFiles['packageJson'];
   let packageLock: NpmManifestFiles['packageLock'];
   for (let i = 0; i < 20; i++) {
-    packageJson ??= fileAt(join(dir, 'package.json'));
-    if (packageJson !== undefined) packageLock ??= fileAt(join(dir, 'package-lock.json')) ?? fileAt(join(dir, 'npm-shrinkwrap.json'));
+    packageJson ??= fileAt(join(dir, 'package.json'), bound);
+    if (packageJson !== undefined) packageLock ??= fileAt(join(dir, 'package-lock.json'), bound) ?? fileAt(join(dir, 'npm-shrinkwrap.json'), bound);
     if (packageLock !== undefined || existsSync(join(dir, '.git'))) break;
     const up = dirname(dir);
     if (up === dir) break;
+    if (bound !== undefined && pathInside(bound, up) === undefined) break;
     dir = up;
   }
   return packageJson !== undefined || packageLock !== undefined ? { packageJson, packageLock } : undefined;
@@ -74,7 +89,7 @@ export function readNpmManifests(files: NpmManifestFiles | undefined): NpmDepend
   return packageJson !== undefined || packageLock !== undefined ? { js: { packageJson, packageLock } } : undefined;
 }
 
-/** `readNpmManifests(nearestNpmManifestFiles(start))`. */
-export function nearestNpmManifests(start: string): NpmDependencyContext | undefined {
-  return readNpmManifests(nearestNpmManifestFiles(start));
+/** `readNpmManifests(nearestNpmManifestFiles(start, bound))`. */
+export function nearestNpmManifests(start: string, bound?: string): NpmDependencyContext | undefined {
+  return readNpmManifests(nearestNpmManifestFiles(start, bound));
 }

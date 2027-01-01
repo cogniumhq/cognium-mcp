@@ -7,7 +7,7 @@
  */
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { ProjectCache } from '../src/cache.js';
@@ -17,6 +17,9 @@ import {
   applyTagSeverityDowngrade, flowSeverity, ARGV_NO_SHELL_TAG, LIBRARY_API_SURFACE_TAG,
 } from '../src/util/flow-severity.js';
 import { manifestsKey, nearestNpmManifestFiles, nearestNpmManifests } from '../src/util/npm-manifests.js';
+import { RootGuard, withGuard, UNCONFINED } from '../src/roots.js';
+import { buildServer } from '../src/server.js';
+import { Client, InMemoryTransport } from '@modelcontextprotocol/client';
 import { FLOW_SEVERITY_CASES, reactPackageJson, writeFlowSeveritySubjects } from './fixtures/flow-severity.js';
 
 interface ToolResultLike { content: Array<{ text: string }>; isError?: boolean }
@@ -139,5 +142,94 @@ describe('nearestNpmManifests', () => {
     expect(nearestNpmManifests(dirs.argv)).toBeUndefined();
     expect(manifestsKey(undefined)).toBe('');
     expect(manifestsKey(nearestNpmManifestFiles(sub))).toContain(join(sub, 'package.json'));
+  });
+});
+
+/**
+ * The manifest walk is held to the call's allowed roots (the Actions
+ * reviewer's question on cognium-mcp#177). The React 19 subject scanned at
+ * its `src/` has its `package.json` one folder up: read when the roots hold
+ * that folder, never when they stop at `src/`.
+ */
+describe('scan: the npm manifest walk stays inside the allowed roots', () => {
+  const c = FLOW_SEVERITY_CASES.find(x => x.name === 'react19')!;
+  let subj: string;
+  let src: string;
+  beforeAll(() => {
+    subj = realpathSync(dirs.react19);
+    src = join(subj, 'src');
+  });
+  const flowIn = (out: ReturnType<typeof parse>) =>
+    out.taintFlows.find(f => f.file === join(subj, c.file) && f.sink_line === c.sinkLine);
+  const scanUnder = async (guard: RootGuard | undefined, path: string) => {
+    const handler = makeScanHandler({ cache: new ProjectCache(2) });
+    return parse(await (guard ? withGuard(guard, () => handler({ path })) : handler({ path })));
+  };
+
+  it('outside a tool call the walk is the CLI\'s: the manifest above src/ is read', async () => {
+    const flow = flowIn(await scanUnder(undefined, src));
+    expect(flow?.tags).toContain(c.tag);
+    expect(flow?.severity).toBe(c.expected);
+  }, 60_000);
+
+  it('unconfined (\'*\'): the same', async () => {
+    const flow = flowIn(await scanUnder(new RootGuard(UNCONFINED), src));
+    expect(flow?.tags).toContain(c.tag);
+    expect(flow?.severity).toBe(c.expected);
+  }, 60_000);
+
+  it('roots that hold the manifest\'s folder: read', async () => {
+    const flow = flowIn(await scanUnder(new RootGuard([subj]), src));
+    expect(flow?.tags).toContain(c.tag);
+    expect(flow?.severity).toBe(c.expected);
+  }, 60_000);
+
+  it('roots that stop at src/: not read, so no React 19 tag and the sink type\'s severity', async () => {
+    const flow = flowIn(await scanUnder(new RootGuard([src]), src));
+    expect(flow).toBeDefined();
+    expect(flow!.tags ?? []).not.toContain(c.tag);
+    expect(flow!.severity).toBe(c.ruleSeverity);
+  }, 60_000);
+
+  it('through a server confined to src/: the same', async () => {
+    const server = buildServer({ allowedRoots: [src] });
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    await server.connect(b);
+    const client = new Client({ name: 'manifest-walk', version: '0' });
+    await client.connect(a);
+    try {
+      const r = await client.callTool({ name: 'scan', arguments: { path: src } });
+      const flow = flowIn(parse(r));
+      expect(flow).toBeDefined();
+      expect(flow!.tags ?? []).not.toContain(c.tag);
+      expect(flow!.severity).toBe(c.ruleSeverity);
+    } finally {
+      await client.close();
+    }
+  }, 60_000);
+
+  it('a package.json in the tree that is a symlink out of the roots is not read', async () => {
+    const dir = realpathSync(mkdtempSync(join(tmpdir(), 'cognium-mcp-manifest-link-')));
+    try {
+      const sub = writeFlowSeveritySubjects(dir).react19;
+      const inner = join(sub, 'src');
+      symlinkSync(join(sub, 'package.json'), join(inner, 'package.json'));
+      const at = (f: Flow | undefined) => f?.severity;
+      const find = (out: ReturnType<typeof parse>) =>
+        out.taintFlows.find(f => f.file === join(sub, c.file) && f.sink_line === c.sinkLine);
+      // Control: outside a tool call the link is followed, as the CLI follows it.
+      expect(at(find(await scanUnder(undefined, inner)))).toBe(c.expected);
+      expect(at(find(await scanUnder(new RootGuard([inner]), inner)))).toBe(c.ruleSeverity);
+      expect(nearestNpmManifestFiles(inner, inner)).toBeUndefined();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it('nearestNpmManifestFiles with a bound climbs no higher than it; a start outside it finds nothing', () => {
+    expect(nearestNpmManifestFiles(src, src)).toBeUndefined();
+    expect(nearestNpmManifestFiles(src, subj)?.packageJson?.path).toBe(join(subj, 'package.json'));
+    expect(nearestNpmManifestFiles(subj, src)).toBeUndefined();
+    expect(nearestNpmManifestFiles(src)?.packageJson?.path).toBe(join(subj, 'package.json'));
   });
 });

@@ -25,6 +25,7 @@ import {
 } from './util/files.js';
 import { ensureAnalyzer } from './util/wasm.js';
 import { manifestsKey, nearestNpmManifestFiles, readNpmManifests } from './util/npm-manifests.js';
+import { activeGuard, pathInside, realOrResolved } from './roots.js';
 
 /**
  * Per-project analysis options that participate in the cache key. Two
@@ -71,6 +72,21 @@ function optionsKey(opts: ProjectScanOptions): string {
   return parts.join('|');
 }
 
+/**
+ * How high the npm manifest walk may read for a tree: in a confined tool
+ * call, the widest allowed root that holds the tree (the tree itself when
+ * none does), so a manifest above the roots, or a symlink out of them, is
+ * never read (`roots.ts`, S5). Undefined outside a tool call or when the
+ * call is unconfined: the walk is then the CLI's.
+ */
+function manifestBound(absRoot: string): string | undefined {
+  const guard = activeGuard();
+  if (guard === undefined || guard.unconfined) return undefined;
+  const real = realOrResolved(absRoot);
+  const holding = guard.roots.filter((r) => pathInside(r, real) !== undefined).sort((a, b) => a.length - b.length);
+  return holding[0] ?? real;
+}
+
 export class ProjectCache {
   private entries = new Map<string, CacheEntry>();
   private navEntries = new Map<string, NavigationEntry>();
@@ -110,7 +126,7 @@ export class ProjectCache {
     // gates read them): found and stat'ed on every call, so an edited
     // manifest refreshes the answer; read only when the analysis runs
     // (cognium-mcp#162).
-    const manifestFiles = nearestNpmManifestFiles(absRoot);
+    const manifestFiles = nearestNpmManifestFiles(absRoot, manifestBound(absRoot));
     const manifests = manifestsKey(manifestFiles);
 
     if (
