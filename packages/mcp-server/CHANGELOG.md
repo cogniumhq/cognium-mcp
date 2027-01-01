@@ -6,6 +6,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **`scan` reports a per-file taint flow at the severity the `cognium` CLI gives
+  it** (cognium-mcp#162). The flow's `severity`, and the `severity` filter on
+  flows, used the sink type's severity alone and ignored the flow's `tags`. Now
+  they apply the CLI's policy (`applyTagSeverityDowngrade`):
+  - a JSX `href` in a project on React 19 or later
+    (`react-19:javascript-url-blocked`) is `low`;
+  - a sink at a library API surface (`library-api-surface:caller-responsibility`)
+    and a spawn-family call with an argument array and no shell
+    (`argv-no-shell:argument-injection`) are `medium` at most.
+
+  For callers: such flows drop from `critical` or `high` to `medium`, or to
+  `low`. A `severity: ["critical"]` or `["high"]` filter no longer returns them;
+  `["medium"]` or `["low"]` does. Findings, `summary.bySeverity` and flows
+  without one of these tags are unchanged.
+- **The analysis gets the project's npm manifest, as in the CLI.** The nearest
+  `package.json` and `package-lock.json` / `npm-shrinkwrap.json` at or above the
+  scanned folder (up to a `.git` folder) go to circle-ir as
+  `dependencyContext.js`. Before, the React 19 tag above never appeared over MCP.
+  For callers: in a project on React or React DOM 19 or later, a flow into a JSX
+  `href` carries that tag, is `low` and has half its confidence; the js-yaml
+  deserialization gate reads the installed js-yaml major, as it does in the CLI.
+  This reaches every tool that reads the scan cache. A changed manifest refreshes
+  a cached answer.
+
 ## [1.3.0] - 2026-12-30
 
 Tested against `circle-ir` **4.34.0** (pin moved from 4.32.0) and `circle-ir-ai`

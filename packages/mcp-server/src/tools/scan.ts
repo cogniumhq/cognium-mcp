@@ -35,6 +35,7 @@ import {
   truncateArray, truncateString, MAX_FINDINGS, MAX_TAINT_PATHS, MAX_STRING_LEN,
 } from '../util/serialize.js';
 import { coverageOf } from '../util/coverage.js';
+import { flowSeverity } from '../util/flow-severity.js';
 
 export const scanInputShape = {
   path: z.string().describe('Absolute path to a file or directory to scan.'),
@@ -99,7 +100,8 @@ function compactFlow(file: string, flow: TaintFlowInfo): Record<string, unknown>
     sink_type: flow.sink_type,
     sink_line: flow.sink_line,
     cwe: rule?.cwe,
-    severity: rule?.severityLevel ?? 'high',
+    // Lowered for the tags the CLI lowers it for (cognium-mcp#162).
+    severity: flowSeverity(flow),
     confidence: flow.confidence,
     sanitized: flow.sanitized,
     tags: flow.tags,
@@ -201,10 +203,7 @@ export function makeScanHandler(ctx: ToolContext) {
     }
     if (args.severity && args.severity.length > 0) {
       const set = new Set(args.severity);
-      filteredFlows = filteredFlows.filter(({ flow }) => {
-        const sev = RULE_DEFINITIONS[flow.sink_type as SinkType]?.severityLevel ?? 'high';
-        return set.has(sev);
-      });
+      filteredFlows = filteredFlows.filter(({ flow }) => set.has(flowSeverity(flow)));
     }
 
     const taintPaths = isDir ? analysis.taint_paths : [];
