@@ -22,7 +22,7 @@ Cognium Autonomous Loop is in early access: [join the waitlist at cognium.net](h
 | `cognium deadcode` · `reach` · `entries` · `depcalls` | graph facts: dead code, removal reach, entry points, calls into a Maven artifact |
 | `cognium callers` · `callees` | who calls a method, what a method calls, each answer with its tier (MCP `find_callers` / `find_callees`) |
 | `cognium recheck` | re-check a code fix against its baseline |
-| `cognium passes` | the analysis passes |
+| `cognium passes [category]` | lists the analysis passes, or one category's; `--json` for JSON (alias `list-passes`) |
 | `cognium mcp` | the MCP server over stdio (same as `npx @cognium/mcp-server`) |
 | `cognium init` · `version` · `doctor` · `license` | setup and status |
 
