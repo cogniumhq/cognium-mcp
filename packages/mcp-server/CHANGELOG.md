@@ -32,6 +32,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   This reaches every tool that reads the scan cache. A changed manifest refreshes
   a cached answer.
 
+  In a confined call (allowed roots, `COGNIUM_MCP_ALLOWED_ROOTS` or the client's
+  MCP roots) the walk climbs no higher than the allowed root that holds the
+  scanned folder, and a manifest whose real path leads out of the roots (a
+  symlink) is not read, as for every file a tool finds on its own. So a folder
+  scanned at a root below its `package.json` gets no React 19 tag. Unconfined
+  (`'*'`) and outside a tool call the walk is the CLI's.
+
 ## [1.3.0] - 2026-12-30
 
 Tested against `circle-ir` **4.34.0** (pin moved from 4.32.0) and `circle-ir-ai`
