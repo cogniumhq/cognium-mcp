@@ -30,7 +30,7 @@ export function payloadFor(key: TestKey, over: Partial<LicencePayload> = {}): Li
     org: 'Example Ltd',
     tier: 'team',
     iat: '2026-10-01T00:00:00.000Z',
-    expiry: '2027-01-01',
+    expiry: '2099-01-01',
     entitlements: ['commercial-use'],
     ...over,
   };
